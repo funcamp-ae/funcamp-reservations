@@ -383,8 +383,13 @@ class Order extends Model
 
     public function verifiedInsuranceAmount()
     {
-        return $this->insurance_sum;
+        return $this->verifiedInsurance()->sum('price');
     }    
+
+    public function verifiedInsurance()
+    {
+        return $this->payments()->where('verified', 1)->where('statement', 'the_insurance');
+    }
 
     public function verifiedWarehouseSalesAmount()
     {

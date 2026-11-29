@@ -1006,10 +1006,12 @@ a.btn-primary{
 	<script>
 	$(document).ready(function() {
         // Listen for unread count updates
-        Echo.private("unread_message_count_for_user."+{{auth()->user()->id}})
+        @auth
+        Echo.private("unread_message_count_for_user."+@json(auth()->id()))
             .listen('.unread_message_count_for_user.updated', (e) => {
                 updateUnreadBadge(e.totalUnread);
             })
+        @endauth
 		function updateUnreadBadge(totalUnread) {
         const chatButton = document.querySelector('a[title="Open Chat"]');
         
