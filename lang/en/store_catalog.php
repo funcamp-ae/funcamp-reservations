@@ -2,6 +2,7 @@
 
 return [
     'title' => 'FunCamp Store',
+    'open_reservation_store' => 'Open reservation store',
     'my_requests' => 'My Requests',
     'fulfillment' => 'Store Orders',
     'new' => 'New',

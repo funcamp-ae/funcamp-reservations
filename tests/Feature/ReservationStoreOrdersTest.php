@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Services\ReservationStoreOrders;
+use Endroid\QrCode\QrCode;
+use Endroid\QrCode\Writer\SvgWriter;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -31,6 +34,19 @@ class ReservationStoreOrdersTest extends TestCase
         $this->assertContains('auth', $route->gatherMiddleware());
         $this->assertContains('admin', $route->gatherMiddleware());
         $this->assertContains('can:customer.myrequests.show', $route->gatherMiddleware());
+    }
+
+    public function test_reservation_qr_encodes_the_same_store_url_as_the_link(): void
+    {
+        config(['services.funcamp_store.web_origin' => 'https://store.funcamp.ae/']);
+        $url = 'https://store.funcamp.ae/reservation/383';
+        $qr = QrCode::create($url)->setSize(128)->setMargin(16);
+        $image = (new SvgWriter())->write($qr)->getDataUri();
+
+        $html = Blade::render('<x-store-reservation-qr :reservation-id="383" />');
+
+        $this->assertStringContainsString('href="'.$url.'"', $html);
+        $this->assertStringContainsString('src="'.$image.'"', $html);
     }
 
     public function test_it_lists_only_paid_and_confirmed_free_orders_for_the_reservation(): void

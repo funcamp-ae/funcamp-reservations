@@ -2,6 +2,7 @@
 
 return [
     'title' => 'متجر فن كامب',
+    'open_reservation_store' => 'فتح متجر الحجز',
     'my_requests' => 'طلباتي',
     'fulfillment' => 'طلبات المتجر',
     'new' => 'جديد',

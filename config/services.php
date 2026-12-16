@@ -31,6 +31,10 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'funcamp_store' => [
+        'web_origin' => env('FUNCAMP_STORE_WEB_ORIGIN', 'https://store.funcamp.ae'),
+    ],
+
     'paymennt' => [
         'api_key' => env('PAYMENNT_API_KEY'),
         'api_secret' => env('PAYMENNT_API_SECRET'),

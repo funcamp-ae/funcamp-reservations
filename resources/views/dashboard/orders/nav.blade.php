@@ -1,4 +1,6 @@
 <!--begin::Card header-->
+<div class="row g-2 align-items-start">
+<div class="col">
 <ul class="nav nav-bold nav-tabs nav-tabs-line nav-tabs-line-3x nav-tabs-line-transparent-white nav-tabs-line-active-border-success mt-3">
     <!--begin:::Tab item-->
     <li class="nav-item">
@@ -145,3 +147,12 @@
     @endif
     <!--end:::Tab item-->
 </ul>
+</div>
+@if (isset($order) && request()->routeIs('orders.edit', 'orders.my-requests'))
+    @canany(['view', 'update'], $order)
+        <div class="col-auto">
+            <x-store-reservation-qr :reservation-id="$order->id" />
+        </div>
+    @endcanany
+@endif
+</div>
