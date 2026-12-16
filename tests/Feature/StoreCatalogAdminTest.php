@@ -1,0 +1,148 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Services\StoreCatalogAdmin;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class StoreCatalogAdminTest extends TestCase
+{
+    public function createApplication()
+    {
+        $cachePath = $_ENV['APP_ROUTES_CACHE'] ?? null;
+        $_ENV['APP_ROUTES_CACHE'] = sys_get_temp_dir().DIRECTORY_SEPARATOR.'icamp-catalog-test-'.bin2hex(random_bytes(8)).'.php';
+
+        try {
+            return parent::createApplication();
+        } finally {
+            if ($cachePath === null) {
+                unset($_ENV['APP_ROUTES_CACHE']);
+            } else {
+                $_ENV['APP_ROUTES_CACHE'] = $cachePath;
+            }
+        }
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'database.default' => 'store_admin_fixture',
+            'database.connections.store_admin_fixture' => [
+                'driver' => 'sqlite',
+                'database' => ':memory:',
+                'prefix' => '',
+                'foreign_key_constraints' => true,
+            ],
+        ]);
+
+        Schema::create('stocks', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->decimal('selling_price', 8, 2);
+            $table->string('image')->nullable();
+            $table->integer('quantity');
+        });
+
+        foreach (['store_products', 'store_services'] as $name) {
+            Schema::create($name, function (Blueprint $table): void {
+                $table->id();
+                $table->string('name');
+                $table->string('name_ar')->nullable();
+                $table->decimal('unit_price', 19, 4);
+                $table->char('currency', 3);
+                $table->boolean('active');
+                $table->string('image_url')->nullable();
+                $table->timestamps();
+            });
+        }
+
+        Schema::create('store_product_stock', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('store_product_id')->unique()->constrained();
+            $table->integer('available_quantity');
+            $table->timestamps();
+        });
+    }
+
+    public function test_catalog_routes_require_the_dashboard_store_permissions(): void
+    {
+        $routes = app('router')->getRoutes();
+        foreach (['index', 'create', 'edit', 'save', 'update'] as $name) {
+            $middleware = $routes->getByName('funcamp-catalog.'.$name)->gatherMiddleware();
+
+            $this->assertContains('auth', $middleware);
+            $this->assertContains('admin', $middleware);
+            $this->assertContains('can:store.show', $middleware);
+            if ($name !== 'index') {
+                $this->assertContains('can:store.manage', $middleware);
+            }
+        }
+    }
+
+    public function test_it_copies_stock_details_without_changing_legacy_quantities_and_accepts_free_services(): void
+    {
+        $sourceId = DB::table('stocks')->insertGetId([
+            'name' => 'Firewood',
+            'image' => 'images/firewood.jpg',
+            'selling_price' => '30.00',
+            'quantity' => 25,
+        ]);
+        $catalog = app(StoreCatalogAdmin::class);
+
+        $catalog->save('products', null, [
+            'mode' => 'copy',
+            'source_stock_id' => $sourceId,
+            'name_ar' => 'حطب',
+            'stock_change' => 3,
+            'active' => true,
+        ], null);
+        $catalog->save('products', null, [
+            'name' => 'Ice',
+            'unit_price' => '10.00',
+            'stock_change' => 1,
+            'active' => true,
+        ], null);
+        $catalog->save('services', null, [
+            'name' => 'Welcome briefing',
+            'unit_price' => '0.00',
+            'active' => true,
+        ], null);
+
+        $copied = DB::table('store_products')->where('name', 'Firewood')->first();
+        $this->assertStringEndsWith('/storage/images/firewood.jpg', $copied->image_url);
+        $this->assertDatabaseHas('store_products', ['id' => $copied->id, 'name_ar' => 'حطب', 'unit_price' => 30]);
+        $this->assertDatabaseHas('store_products', ['name' => 'Ice', 'unit_price' => 10, 'currency' => 'AED']);
+        $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $copied->id, 'available_quantity' => 3]);
+        $this->assertDatabaseHas('stocks', ['id' => $sourceId, 'quantity' => 25]);
+        $this->assertDatabaseHas('store_services', ['name' => 'Welcome briefing', 'unit_price' => 0]);
+        $this->assertDatabaseCount('store_product_stock', 2);
+    }
+
+    public function test_stock_adjustments_use_the_current_quantity_and_roll_back_overdraws(): void
+    {
+        $catalog = app(StoreCatalogAdmin::class);
+        $product = ['name' => 'Firewood', 'unit_price' => '30.00', 'active' => true];
+        $catalog->save('products', null, $product + ['stock_change' => 5], null);
+        $id = DB::table('store_products')->value('id');
+        DB::table('store_product_stock')->where('store_product_id', $id)->update(['available_quantity' => 4]);
+
+        $catalog->save('products', $id, $product + ['stock_change' => -2], null);
+        $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $id, 'available_quantity' => 2]);
+
+        try {
+            $catalog->save('products', $id, array_replace($product, ['unit_price' => '45.00', 'stock_change' => -3]), null);
+            $this->fail('An overdraw should be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('stock_change', $exception->errors());
+        }
+
+        $this->assertDatabaseHas('store_products', ['id' => $id, 'unit_price' => 30]);
+        $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $id, 'available_quantity' => 2]);
+    }
+}

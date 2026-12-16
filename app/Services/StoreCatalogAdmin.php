@@ -1,0 +1,117 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Stock;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+class StoreCatalogAdmin
+{
+    public function items(string $type): Builder
+    {
+        $table = $this->table($type);
+        $items = DB::table($table)->select($table.'.*');
+
+        if ($type === 'products') {
+            $items->leftJoin('store_product_stock as stock', 'stock.store_product_id', '=', $table.'.id')
+                ->addSelect('stock.available_quantity');
+        }
+
+        return $items;
+    }
+
+    public function save(string $type, ?int $id, array $input, ?UploadedFile $upload): void
+    {
+        $table = $this->table($type);
+        $source = ($input['mode'] ?? null) === 'copy'
+            ? Stock::query()->findOrFail($input['source_stock_id'])
+            : null;
+
+        $name = $input['name'] ?? $source?->name;
+        $price = $input['unit_price'] ?? $source?->selling_price;
+        if (! filled($name)) {
+            throw ValidationException::withMessages(['name' => __('store_catalog.name_required')]);
+        }
+        if ($price === null || ($type === 'products' && (float) $price <= 0)) {
+            throw ValidationException::withMessages(['unit_price' => __('store_catalog.price_required')]);
+        }
+
+        $attributes = [
+            'name' => $name,
+            'name_ar' => $input['name_ar'] ?? null,
+            'unit_price' => $price,
+            'currency' => 'AED',
+            'active' => (bool) $input['active'],
+            'updated_at' => now(),
+        ];
+
+        $imagePath = null;
+        if ($source?->image) {
+            $attributes['image_url'] = $source->image;
+        }
+        if ($upload !== null) {
+            $imagePath = $upload->store('funcamp-store/catalog', 'public');
+            if ($imagePath === false) {
+                throw ValidationException::withMessages(['image' => __('store_catalog.image_failed')]);
+            }
+            $attributes['image_url'] = asset('storage/'.$imagePath);
+        }
+
+        try {
+            DB::transaction(function () use ($id, $table, $type, $attributes, $input): void {
+                if ($id === null) {
+                    $id = DB::table($table)->insertGetId($attributes + ['created_at' => now()]);
+                } else {
+                    abort_if(DB::table($table)->where('id', $id)->lockForUpdate()->first() === null, 404);
+                    DB::table($table)->where('id', $id)->update($attributes);
+                }
+
+                if ($type === 'products') {
+                    $this->adjustStock($id, (int) ($input['stock_change'] ?? 0));
+                }
+            }, 3);
+        } catch (Throwable $exception) {
+            if ($imagePath !== null) {
+                Storage::disk('public')->delete($imagePath);
+            }
+
+            throw $exception;
+        }
+    }
+
+    private function adjustStock(int $id, int $change): void
+    {
+        $stock = DB::table('store_product_stock')->where('store_product_id', $id)->lockForUpdate()->first();
+        $quantity = (int) ($stock->available_quantity ?? 0) + $change;
+        if ($quantity < 0 || $quantity > 2147483647) {
+            throw ValidationException::withMessages(['stock_change' => __('store_catalog.stock_range')]);
+        }
+
+        if ($stock === null) {
+            DB::table('store_product_stock')->insert([
+                'store_product_id' => $id,
+                'available_quantity' => $quantity,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return;
+        }
+
+        DB::table('store_product_stock')->where('id', $stock->id)
+            ->update(['available_quantity' => $quantity, 'updated_at' => now()]);
+    }
+
+    private function table(string $type): string
+    {
+        return match ($type) {
+            'products' => 'store_products',
+            'services' => 'store_services',
+        };
+    }
+}

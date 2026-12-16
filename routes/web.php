@@ -107,6 +107,25 @@ Route::get('set-lang/{lang}', [
 Route::get('/theme/switch/{theme}', [SettingController::class, 'switchTheme'])
     ->name('theme.switch')
     ->middleware('web');
+Route::prefix('funcamp-store/catalog')
+    ->middleware(['auth', 'admin', 'admin-lang', 'can:store.show'])
+    ->name('funcamp-catalog.')
+    ->group(function () {
+        Route::get('/{type?}', [\App\Http\Controllers\Dashboard\StoreCatalogController::class, 'index'])
+            ->whereIn('type', ['products', 'services'])->name('index');
+
+        Route::middleware('can:store.manage')->group(function () {
+            Route::get('/{type}/create', [\App\Http\Controllers\Dashboard\StoreCatalogController::class, 'create'])
+                ->whereIn('type', ['products', 'services'])->name('create');
+            Route::post('/{type}', [\App\Http\Controllers\Dashboard\StoreCatalogController::class, 'save'])
+                ->whereIn('type', ['products', 'services'])->name('save');
+            Route::get('/{type}/{id}/edit', [\App\Http\Controllers\Dashboard\StoreCatalogController::class, 'edit'])
+                ->whereIn('type', ['products', 'services'])->whereNumber('id')->name('edit');
+            Route::put('/{type}/{id}', [\App\Http\Controllers\Dashboard\StoreCatalogController::class, 'save'])
+                ->whereIn('type', ['products', 'services'])->whereNumber('id')->name('update');
+        });
+    });
+
 Route::group(['middleware' => ['auth', 'admin-lang', 'web', 'check-role'], 'namespace' => 'Dashboard'], function () {
 
 // Route::post('service-site-customer-service', [ServiceSiteAndCustomerServiceController::class, 'store'])->name('bookings.service-site-customer-service.store');

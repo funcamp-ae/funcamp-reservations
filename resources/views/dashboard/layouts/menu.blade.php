@@ -37,6 +37,14 @@
 
 
 
+    @can('store.show')
+        <div class="menu-item">
+            <a class="menu-link py-3 {{ request()->routeIs('funcamp-catalog.*') ? 'active' : '' }}" href="{{ route('funcamp-catalog.index') }}">
+                <span class="menu-title">@lang('store_catalog.title')</span>
+            </a>
+        </div>
+    @endcan
+
     @can('roles.index')
 
     <!--begin::Menu item-->
