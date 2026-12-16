@@ -107,6 +107,17 @@ Route::get('set-lang/{lang}', [
 Route::get('/theme/switch/{theme}', [SettingController::class, 'switchTheme'])
     ->name('theme.switch')
     ->middleware('web');
+Route::get('orders/{order}/my-requests', \App\Http\Controllers\Dashboard\ReservationStoreOrdersController::class)
+    ->whereNumber('order')
+    ->middleware(['auth', 'admin', 'admin-lang', 'can:customer.myrequests.show'])
+    ->name('orders.my-requests');
+Route::prefix('funcamp-store/fulfillment')->middleware(['auth', 'admin-lang', 'role:employee|admin'])
+    ->name('store-fulfillment.')->controller(\App\Http\Controllers\Dashboard\StoreFulfillmentController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/settings', 'settings')->middleware('role:admin')->name('settings');
+        Route::post('/{id}/start', 'start')->whereNumber('id')->name('start');
+    });
 Route::prefix('funcamp-store/catalog')
     ->middleware(['auth', 'admin', 'admin-lang', 'can:store.show'])
     ->name('funcamp-catalog.')

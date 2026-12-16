@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'store_fulfillment_new' => 'New store order',
+    'store_fulfillment_order' => 'FunCamp Store order :title is ready for fulfillment.',
+    'store_fulfillment_escalation' => 'Store order awaiting action',
+    'store_fulfillment_escalation_text' => 'FunCamp Store order :title is still new and needs attention.',
     // Chat translations
     'chat' => 'Chat',
     'chats' => 'Chats',

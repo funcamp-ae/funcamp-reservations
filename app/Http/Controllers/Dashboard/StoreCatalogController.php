@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Models\Stock;
 use App\Services\StoreCatalogAdmin;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -13,13 +14,38 @@ use Illuminate\View\View;
 
 class StoreCatalogController extends Controller
 {
-    public function index(StoreCatalogAdmin $catalog, string $type = 'products'): View
+    public function index(Request $request, StoreCatalogAdmin $catalog, string $type = 'products'): JsonResponse|View
     {
         $ready = $this->schemaReady();
 
-        $items = $ready ? $catalog->items($type)->orderBy('id', 'desc')->paginate(25) : null;
+        if ($request->expectsJson()) {
+            abort_unless($ready, 503);
 
-        return view('dashboard.funcamp-store.index', compact('type', 'ready', 'items'));
+            return response()->json([
+                'products' => $this->catalogPage($request, $catalog, 'products'),
+                'services' => $this->catalogPage($request, $catalog, 'services'),
+            ]);
+        }
+
+        return view('dashboard.funcamp-store.index', compact('type', 'ready'));
+    }
+
+    private function catalogPage(Request $request, StoreCatalogAdmin $catalog, string $type): array
+    {
+        $page = $catalog->items($type)->orderBy('id', 'desc')->simplePaginate(25, ['*'], $type.'_page');
+        $manage = $request->user()?->can('store.manage');
+
+        return [
+            'items' => $page->getCollection()->map(fn (object $item): array => [
+                'name' => app()->getLocale() === 'ar' ? ($item->name_ar ?: $item->name) : $item->name,
+                'unit_price' => $item->unit_price,
+                'available_quantity' => $item->available_quantity ?? null,
+                'active' => (bool) $item->active,
+                'edit_url' => $manage ? route('funcamp-catalog.edit', ['type' => $type, 'id' => $item->id]) : null,
+            ]),
+            'page' => $page->currentPage(),
+            'has_more' => $page->hasMorePages(),
+        ];
     }
 
     public function create(Request $request, string $type): View
@@ -29,7 +55,7 @@ class StoreCatalogController extends Controller
         $copyStock = $type === 'products' && $request->query('mode') === 'copy';
         $stocks = $copyStock ? Stock::query()->orderBy('name')->get(['id', 'name', 'selling_price']) : collect();
 
-        return view('dashboard.funcamp-store.form', [
+        return view($this->formView($request), [
             'type' => $type,
             'item' => null,
             'copyStock' => $copyStock,
@@ -37,7 +63,7 @@ class StoreCatalogController extends Controller
         ]);
     }
 
-    public function edit(StoreCatalogAdmin $catalog, string $type, int $id): View
+    public function edit(Request $request, StoreCatalogAdmin $catalog, string $type, int $id): View
     {
         abort_unless($this->schemaReady(), 503);
 
@@ -45,7 +71,7 @@ class StoreCatalogController extends Controller
         $item = $catalog->items($type)->where($table.'.id', $id)->first();
         abort_if($item === null, 404);
 
-        return view('dashboard.funcamp-store.form', [
+        return view($this->formView($request), [
             'type' => $type,
             'item' => $item,
             'copyStock' => false,
@@ -53,7 +79,12 @@ class StoreCatalogController extends Controller
         ]);
     }
 
-    public function save(Request $request, StoreCatalogAdmin $catalog, string $type, ?int $id = null): RedirectResponse
+    private function formView(Request $request): string
+    {
+        return $request->boolean('modal') ? 'dashboard.funcamp-store.fields' : 'dashboard.funcamp-store.form';
+    }
+
+    public function save(Request $request, StoreCatalogAdmin $catalog, string $type, ?int $id = null): JsonResponse|RedirectResponse
     {
         abort_unless($this->schemaReady(), 503);
 
@@ -75,7 +106,14 @@ class StoreCatalogController extends Controller
 
         $catalog->save($type, $id, $input, $request->file('image'));
 
-        return redirect()->route('funcamp-catalog.index', ['type' => $type])->with('success', __('store_catalog.saved'));
+        $url = route('funcamp-catalog.index', ['type' => $type]);
+        $message = __('store_catalog.saved');
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message, 'redirect_url' => $url]);
+        }
+
+        return redirect()->to($url)->with('success', $message);
     }
 
     private function schemaReady(): bool

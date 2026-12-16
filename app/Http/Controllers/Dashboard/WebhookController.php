@@ -3,273 +3,139 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\PaymentLink;
 use App\Models\Payment;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\DB;
+use App\Models\PaymentLink;
+use App\Models\Transaction;
+use App\Services\PaymenntService;
+use App\Services\PaymenntWebhookSignature;
+use Brick\Math\BigDecimal;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Symfony\Component\HttpFoundation\Response;
 
 class WebhookController extends Controller
 {
-    /**
-     * Handle Paymennt webhook
-     */
-    public function handle(Request $request)
+    public function handle(Request $request, PaymenntWebhookSignature $signature, PaymenntService $paymennt): Response
     {
-        try {
-            $webhookData = $request->all();
-            Log::info('Paymennt webhook received', $webhookData);
+        $messageId = $signature->messageId($request);
+        abort_if($messageId === null, 401);
 
-            // Verify webhook signature (important for security)
-            if (!$this->verifyWebhookSignature($request)) {
-                Log::warning('Invalid webhook signature');
-                return response()->json(['error' => 'Invalid signature'], 400);
-            }
+        $body = json_decode($request->getContent(), true);
+        abort_unless(is_array($body), 400);
+        $data = $body['data'] ?? $body['payload'] ?? $body;
+        $event = $body['event'] ?? $body['type'] ?? 'checkout.updated';
+        abort_unless(is_array($data) && is_string($event) && strlen($event) <= 128, 400);
 
-            // Paymennt sends data directly in the request body
-            $data = $webhookData;
-            $status = $data['status'] ?? null;
-            $checkoutId = $data['id'] ?? null;
+        $reference = $data['id'] ?? null;
+        $orderReference = $data['orderId'] ?? null;
+        abort_unless(is_string($reference) && $reference !== '' && strlen($reference) <= 255, 400);
+        abort_unless($orderReference === null || (is_string($orderReference) && strlen($orderReference) <= 255), 400);
 
-            if (!$checkoutId) {
-                Log::warning('No checkout ID in webhook data', $data);
-                return response()->json(['error' => 'No checkout ID'], 400);
-            }
+        if ($this->isStoreCheckout($reference, $orderReference)) {
+            abort_unless(Schema::hasTable('store_payment_webhook_inbox'), 503);
 
-            if (!$status) {
-                Log::warning('No status in webhook data', $data);
-                return response()->json(['error' => 'No status'], 400);
-            }
-
-            Log::info("Processing webhook for checkout {$checkoutId} with status {$status}");
-
-            switch ($status) {
-                case 'PAID':
-                    $this->handlePaymentSuccess($data);
-                    break;
-
-                case 'PENDING':
-                    $this->handlePaymentPending($data);
-                    break;
-
-                case 'CANCELLED':
-                    $this->handlePaymentCancelled($data);
-                    break;
-
-                case 'EXPIRED':
-                    $this->handlePaymentExpired($data);
-                    break;
-
-                case 'FAILED':
-                    // Treat failed payments as cancelled since 'failed' status is not supported in the database
-                    $this->handlePaymentCancelled($data);
-                    break;
-
-                default:
-                    Log::info("Unhandled webhook status: {$status}", $data);
-            }
-
-            return response()->json(['success' => true]);
-        } catch (\Exception $e) {
-            Log::error('Webhook processing error', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+            DB::table('store_payment_webhook_inbox')->insertOrIgnore([
+                'provider_scope' => config('services.paymennt.test_mode') ? 'paymennt:test' : 'paymennt:live',
+                'message_id' => $messageId,
+                'event_type' => $event,
+                'checkout_reference' => $reference,
+                'order_reference' => $orderReference,
+                'received_at' => now('UTC'),
+                'available_at' => now('UTC'),
             ]);
 
-            return response()->json(['error' => 'Processing failed'], 500);
-        }
-    }
-
-    /**
-     * Handle successful payment
-     */
-    protected function handlePaymentSuccess($data)
-    {
-        $checkoutId = $data['id'] ?? null;
-
-        if (!$checkoutId) {
-            Log::warning('No checkout ID in webhook data');
-            return;
+            return response()->noContent();
         }
 
-        DB::transaction(function () use ($checkoutId, $data) {
-            $paymentLink = PaymentLink::where('checkout_id', $checkoutId)->first();
+        $link = PaymentLink::query()->where('checkout_id', $reference)->first();
+        if ($link === null) {
+            return response()->noContent();
+        }
 
-            if (!$paymentLink) {
-                Log::warning("Payment link not found for checkout: {$checkoutId}");
+        $result = $paymennt->getCheckoutStatus($reference);
+        abort_unless(($result['success'] ?? false) && is_array($result['data'] ?? null), 503);
+        $snapshot = $result['data'];
+        abort_unless(($snapshot['id'] ?? null) === $reference, 503);
+
+        DB::transaction(function () use ($link, $snapshot): void {
+            $current = PaymentLink::query()->whereKey($link->id)->lockForUpdate()->first();
+            if ($current === null) {
                 return;
             }
 
-            // Update payment status immediately
-            $paymentLink->update([
-                'status' => 'paid',
-                'paid_at' => $data['paidOn'] ? Carbon::parse($data['paidOn']) : now(),
-                'last_status_check' => now()
-            ]);
+            $status = match ($snapshot['status'] ?? null) {
+                'PAID' => 'paid',
+                'FAILED', 'CANCELLED' => 'cancelled',
+                'EXPIRED' => 'expired',
+                default => null,
+            };
 
-            Log::info("Payment {$paymentLink->id} marked as PAID via webhook", [
-                'checkout_id' => $checkoutId,
-                'order_id' => $paymentLink->order_id ?? 'N/A',
-                'amount' => $data['grandtotal'] ?? 'N/A',
-                'currency' => $data['currency'] ?? 'N/A'
-            ]);
-
-            // Create payment record with net amount after fees
-            if ($paymentLink->order_id && $paymentLink->account_id) {
-                $netAmount = $paymentLink->net_amount_after_fees;
-                $payment = Payment::create([
-                    'order_id' => $paymentLink->order_id,
-                    'account_id' => $paymentLink->account_id,
-                    'price' => $netAmount,
-                    'payment_method' => 'payment_link',
-                    'statement' => $paymentLink->statement ?? " ",
-                    'verified' => false,
-                    'handled_by' => $paymentLink->handled_by,
-                    'image_path' => null
-                ]);
-                Transaction::create([
-                    'account_id' => $paymentLink->account_id,
-                    'amount' => $netAmount,
-                    'type' => 'deposit',
-                    'source'=> "reservation_payments",
-                    'date' => now(),
-                    'payment_id' => $payment->id,
-                    'verified' => 0, // Changed from false to true so it appears in general payments
-                    'order_id' => $paymentLink->order_id,
-                    'handled_by' => $paymentLink->handled_by,
-                    'customer_id' => $paymentLink->customer_id ?? null
-                ]);
-                // Update payment link with the payment_id for future refund operations
-                $paymentLink->update([
-                    'payment_id' => $payment->id
-                ]);
-
-                Log::info("Payment record created and linked", [
-                    'payment_id' => $payment->id,
-                    'payment_link_id' => $paymentLink->id,
-                    'order_id' => $paymentLink->order_id,
-                    'net_amount' => $netAmount,
-                    'original_amount' => $paymentLink->amount,
-                    'gateway_fee' => $paymentLink->payment_gateway_fee
-                ]);
-            } else {
-                Log::warning("Cannot create payment record - missing order_id or account_id", [
-                    'payment_link_id' => $paymentLink->id,
-                    'order_id' => $paymentLink->order_id,
-                    'account_id' => $paymentLink->account_id
-                ]);
+            if ($status === 'paid') {
+                $this->applyPaidLink($current, $snapshot);
+            } elseif ($status !== null && $current->status === 'pending') {
+                $current->update(['status' => $status, 'last_status_check' => now()]);
             }
+        }, attempts: 3);
 
-            // Here you can add additional logic:
-            // - Update order status
-            // - Send notifications
-            // - Create invoices
-            // - Trigger other business processes
-        });
+        return response()->noContent();
     }
 
-    /**
-     * Handle cancelled payment
-     */
-    protected function handlePaymentCancelled($data)
+    private function isStoreCheckout(string $reference, ?string $orderReference): bool
     {
-        $checkoutId = $data['id'] ?? null;
+        return str_starts_with($orderReference ?? '', 'funcamp-store-')
+            || (Schema::hasTable('store_payments') && DB::table('store_payments')
+                ->where('provider', 'paymennt')
+                ->where('provider_checkout_reference', $reference)
+                ->exists());
+    }
 
-        if ($checkoutId) {
-            $paymentLink = PaymentLink::where('checkout_id', $checkoutId)->first();
-
-            if ($paymentLink) {
-                $paymentLink->update([
-                    'status' => 'cancelled',
-                    'last_status_check' => now()
-                ]);
-
-                Log::info("Payment {$paymentLink->id} marked as CANCELLED via webhook", [
-                    'checkout_id' => $checkoutId,
-                    'order_id' => $paymentLink->order_id ?? 'N/A'
-                ]);
-            } else {
-                Log::warning("Payment link not found for cancelled checkout: {$checkoutId}");
-            }
+    private function applyPaidLink(PaymentLink $link, array $snapshot): void
+    {
+        $amount = $snapshot['amount'] ?? $snapshot['grandtotal'] ?? null;
+        if (is_float($amount)) {
+            $amount = json_encode($amount, JSON_THROW_ON_ERROR);
         }
-    }
+        abort_unless(($snapshot['currency'] ?? null) === 'AED'
+            && (is_int($amount) || is_string($amount))
+            && preg_match('/\A[0-9]+(?:\.[0-9]+)?\z/', (string) $amount)
+            && BigDecimal::of($amount)->isEqualTo($link->amount), 503);
+        abort_if($link->order_id_paymennt && ($snapshot['orderId'] ?? null) !== $link->order_id_paymennt, 503);
 
-    /**
-     * Handle expired payment
-     */
-    protected function handlePaymentExpired($data)
-    {
-        $checkoutId = $data['id'] ?? null;
+        $link->update([
+            'status' => 'paid',
+            'paid_at' => $link->paid_at ?? (isset($snapshot['paidOn']) ? Carbon::parse($snapshot['paidOn']) : now()),
+            'last_status_check' => now(),
+        ]);
 
-        if ($checkoutId) {
-            $paymentLink = PaymentLink::where('checkout_id', $checkoutId)->first();
-
-            if ($paymentLink) {
-                $paymentLink->update([
-                    'status' => 'expired',
-                    'last_status_check' => now()
-                ]);
-
-                Log::info("Payment {$paymentLink->id} marked as EXPIRED via webhook", [
-                    'checkout_id' => $checkoutId,
-                    'order_id' => $paymentLink->order_id ?? 'N/A'
-                ]);
-            } else {
-                Log::warning("Payment link not found for expired checkout: {$checkoutId}");
-            }
+        if ($link->payment_id || ! $link->order_id || ! $link->account_id) {
+            return;
         }
-    }
 
-
-
-    /**
-     * Handle pending payment
-     */
-    protected function handlePaymentPending($data)
-    {
-        $checkoutId = $data['id'] ?? null;
-
-        if ($checkoutId) {
-            $paymentLink = PaymentLink::where('checkout_id', $checkoutId)->first();
-
-            if ($paymentLink) {
-                $paymentLink->update([
-                    'status' => 'pending',
-                    'last_status_check' => now()
-                ]);
-
-                Log::info("Payment {$paymentLink->id} marked as PENDING via webhook", [
-                    'checkout_id' => $checkoutId,
-                    'order_id' => $paymentLink->order_id ?? 'N/A',
-                    'amount' => $data['grandtotal'] ?? 'N/A',
-                    'currency' => $data['currency'] ?? 'N/A',
-                    'customer_email' => $data['customerEmail'] ?? 'N/A',
-                    'customer_name' => ($data['customerFirstName'] ?? '') . ' ' . ($data['customerLastName'] ?? '')
-                ]);
-            } else {
-                Log::warning("Payment link not found for pending checkout: {$checkoutId}", [
-                    'checkout_id' => $checkoutId,
-                    'reference_id' => $data['referenceId'] ?? 'N/A',
-                    'order_id' => $data['orderId'] ?? 'N/A'
-                ]);
-            }
-        }
-    }
-
-    /**
-     * Verify webhook signature (implement based on Paymennt docs)
-     */
-    protected function verifyWebhookSignature(Request $request)
-    {
-        // TODO: Implement signature verification based on Paymennt documentation
-        // This is important for security
-
-        $signature = $request->header('X-Paymennt-Signature');
-        $payload = $request->getContent();
-
-        // Verify signature logic here
-        // For now, return true (not recommended for production)
-        return true;
+        $netAmount = $link->net_amount_after_fees;
+        $payment = Payment::create([
+            'order_id' => $link->order_id,
+            'account_id' => $link->account_id,
+            'price' => $netAmount,
+            'payment_method' => 'payment_link',
+            'statement' => $link->statement ?? ' ',
+            'verified' => false,
+            'handled_by' => $link->handled_by,
+            'image_path' => null,
+        ]);
+        Transaction::create([
+            'account_id' => $link->account_id,
+            'amount' => $netAmount,
+            'type' => 'deposit',
+            'source' => 'reservation_payments',
+            'date' => now(),
+            'payment_id' => $payment->id,
+            'verified' => 0,
+            'order_id' => $link->order_id,
+            'handled_by' => $link->handled_by,
+            'customer_id' => $link->customer_id,
+        ]);
+        $link->update(['payment_id' => $payment->id]);
     }
 }

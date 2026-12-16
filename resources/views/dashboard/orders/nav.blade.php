@@ -8,6 +8,17 @@
         </a>
     </li>
     @if(isset($order))
+    @can('customer.myrequests.show')
+        @canany(['view', 'update'], $order)
+            <li class="nav-item">
+                <a href="{{ route('orders.my-requests', $order) }}"
+                    class="nav-link text-active-primary pb-4 {{ isActiveRoute('orders.my-requests') }}"
+                    @if (request()->routeIs('orders.my-requests')) aria-current="page" @endif>
+                    {{ __('store_catalog.my_requests') }}
+                </a>
+            </li>
+        @endcanany
+    @endcan
     @can('bookings.addons')
     <li class="nav-item">
         <a href="{{ route('bookings.addons',$order->id) }}"

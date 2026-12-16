@@ -156,7 +156,10 @@ class PaymenntService
     {
         try {
             $response = $this->getHttpClient()
-                ->get($this->baseUrl . '/checkout/' . $checkoutId);
+                ->withoutRedirecting()
+                ->connectTimeout(3)
+                ->timeout(8)
+                ->get($this->baseUrl . '/checkout/' . rawurlencode((string) $checkoutId));
 
             if ($response->successful()) {
                 $result = $response->json();

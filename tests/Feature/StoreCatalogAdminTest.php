@@ -124,6 +124,71 @@ class StoreCatalogAdminTest extends TestCase
         $this->assertDatabaseCount('store_product_stock', 2);
     }
 
+    public function test_catalog_form_requests_return_json_for_create_update_and_validation(): void
+    {
+        $this->withoutMiddleware();
+        $type = ['type' => 'products'];
+        $saveUrl = route('funcamp-catalog.save', $type);
+        $product = ['name' => 'Firewood', 'unit_price' => '30.00', 'active' => '1'];
+        $headers = ['Accept' => 'application/json'];
+
+        $this->post($saveUrl, $product + ['stock_change' => '3'], $headers)
+            ->assertOk()
+            ->assertExactJson([
+                'message' => __('store_catalog.saved'),
+                'redirect_url' => route('funcamp-catalog.index', $type),
+            ]);
+
+        $id = DB::table('store_products')->where('name', 'Firewood')->value('id');
+        $updateUrl = route('funcamp-catalog.update', $type + ['id' => $id]);
+        $this->post($updateUrl, $product + ['_method' => 'PUT', 'stock_change' => '-1'], $headers)
+            ->assertOk();
+        $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $id, 'available_quantity' => 2]);
+
+        $this->post($updateUrl, $product + ['_method' => 'PUT', 'stock_change' => '-3'], $headers)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('stock_change');
+        $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $id, 'available_quantity' => 2]);
+    }
+
+    public function test_catalog_endpoint_returns_products_and_services_with_separate_pages(): void
+    {
+        $this->withoutMiddleware();
+        $catalog = app(StoreCatalogAdmin::class);
+        for ($number = 1; $number <= 26; $number++) {
+            $catalog->save('products', null, [
+                'name' => 'Product '.$number, 'unit_price' => '10.00', 'active' => true,
+            ], null);
+        }
+        $catalog->save('services', null, [
+            'name' => 'Camp cleaning', 'unit_price' => '0.00', 'active' => true,
+        ], null);
+
+        $this->getJson(route('funcamp-catalog.index'))
+            ->assertOk()
+            ->assertJsonCount(25, 'products.items')
+            ->assertJsonPath('products.has_more', true)
+            ->assertJsonPath('services.items.0.name', 'Camp cleaning');
+
+        $this->getJson(route('funcamp-catalog.index', ['products_page' => 2]))
+            ->assertOk()
+            ->assertJsonPath('products.page', 2)
+            ->assertJsonPath('products.items.0.name', 'Product 1')
+            ->assertJsonPath('products.has_more', false)
+            ->assertJsonPath('services.page', 1);
+    }
+
+    public function test_modal_endpoints_return_only_the_catalog_form(): void
+    {
+        $this->withoutMiddleware();
+
+        $this->get(route('funcamp-catalog.create', ['type' => 'products', 'modal' => 1, 'mode' => 'copy']))
+            ->assertOk()
+            ->assertViewIs('dashboard.funcamp-store.fields')
+            ->assertViewHas('copyStock', true)
+            ->assertSee('id="store-catalog-form"', false);
+    }
+
     public function test_stock_adjustments_use_the_current_quantity_and_roll_back_overdraws(): void
     {
         $catalog = app(StoreCatalogAdmin::class);
