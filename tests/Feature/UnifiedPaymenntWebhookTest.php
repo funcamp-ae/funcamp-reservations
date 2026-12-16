@@ -24,17 +24,8 @@ class UnifiedPaymenntWebhookTest extends TestCase
         ]);
 
         Http::preventStrayRequests();
-        Schema::create('store_payment_webhook_inbox', function (Blueprint $table): void {
-            $table->id();
-            $table->string('provider_scope');
-            $table->string('message_id');
-            $table->string('event_type');
-            $table->string('checkout_reference');
-            $table->string('order_reference')->nullable();
-            $table->dateTime('received_at');
-            $table->dateTime('available_at');
-            $table->unique(['provider_scope', 'message_id']);
-        });
+        $migration = require database_path('migrations/2026_12_16_000014_create_store_payment_webhook_inbox_table.php');
+        $migration->up();
     }
 
     public function test_it_accepts_a_signed_store_event_once_without_a_provider_request(): void
