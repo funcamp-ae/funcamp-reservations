@@ -22,15 +22,3 @@
     </div>
 </div>
 @endsection
-
-@push('scripts')
-    <script type="module">
-        import { bindCatalogForm } from {{ Illuminate\Support\Js::from(asset('dashboard/assets/js/custom/store-catalog-form.js')) }};
-
-        bindCatalogForm(document.getElementById('store-catalog-form'), {
-            confirm: {{ Illuminate\Support\Js::from(__('dashboard.ok')) }},
-            saveFailed: {{ Illuminate\Support\Js::from(__('store_catalog.save_failed')) }},
-            onSaved: (result) => window.location.assign(result.redirect_url),
-        });
-    </script>
-@endpush

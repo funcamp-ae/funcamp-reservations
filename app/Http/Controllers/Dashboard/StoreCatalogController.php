@@ -27,7 +27,17 @@ class StoreCatalogController extends Controller
             ]);
         }
 
-        return view('dashboard.funcamp-store.index', compact('type', 'ready'));
+        $items = $ready
+            ? $catalog->items($type)
+                ->orderBy(($type === 'products' ? 'store_products' : 'store_services').'.id', 'desc')
+                ->simplePaginate(25, ['*'], $type.'_page')
+                ->appends($request->except($type.'_page'))
+            : collect();
+        $stocks = $ready && $type === 'products' && $request->user()?->can('store.manage')
+            ? Stock::query()->orderBy('name')->get(['id', 'name', 'selling_price'])
+            : collect();
+
+        return view('dashboard.funcamp-store.index', compact('type', 'ready', 'items', 'stocks'));
     }
 
     private function catalogPage(Request $request, StoreCatalogAdmin $catalog, string $type): array

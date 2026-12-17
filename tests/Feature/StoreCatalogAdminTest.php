@@ -49,11 +49,18 @@ class StoreCatalogAdminTest extends TestCase
             $table->integer('quantity');
         });
 
+        Schema::create('settings', function (Blueprint $table): void {
+            $table->id();
+            $table->string('key');
+            $table->text('value')->nullable();
+        });
+
         foreach (['store_products', 'store_services'] as $name) {
             Schema::create($name, function (Blueprint $table): void {
                 $table->id();
                 $table->string('name');
                 $table->string('name_ar')->nullable();
+                $table->string('name_en')->nullable();
                 $table->decimal('unit_price', 19, 4);
                 $table->char('currency', 3);
                 $table->boolean('active');
@@ -176,6 +183,22 @@ class StoreCatalogAdminTest extends TestCase
             ->assertJsonPath('products.items.0.name', 'Product 1')
             ->assertJsonPath('products.has_more', false)
             ->assertJsonPath('services.page', 1);
+    }
+
+    public function test_catalog_index_renders_items_without_a_loading_placeholder(): void
+    {
+        $this->withoutMiddleware();
+        $this->withViewErrors([]);
+        app(StoreCatalogAdmin::class)->save('products', null, [
+            'name' => 'Firewood',
+            'unit_price' => '30.00',
+            'active' => true,
+        ], null);
+
+        $this->get(route('funcamp-catalog.index', ['type' => 'products']))
+            ->assertOk()
+            ->assertSee('Firewood')
+            ->assertDontSee(__('store_catalog.loading'));
     }
 
     public function test_modal_endpoints_return_only_the_catalog_form(): void

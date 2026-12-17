@@ -7,14 +7,31 @@
     @if (session('success'))
         <div class="alert alert-success">{{ session('success') }}</div>
     @endif
+    @if ($errors->any())
+        @php
+            $catalogContext = old('_catalog_context');
+            $catalogModalExists = in_array($catalogContext, ['store-catalog-create-modal', 'store-catalog-copy-modal'], true)
+                || (is_string($catalogContext) && preg_match('/^store-catalog-edit-modal-\d+$/D', $catalogContext));
+        @endphp
+        <div class="alert alert-danger" role="alert">
+            <ul class="mb-0">
+                @foreach ($errors->all() as $error) <li>{{ $error }}</li> @endforeach
+            </ul>
+            @if ($catalogModalExists)
+                <a class="d-inline-block mt-2" href="#{{ $catalogContext }}" data-bs-toggle="modal">{{ __('store_catalog.retry') }}</a>
+            @endif
+        </div>
+    @endif
 
     <div class="card">
         <div class="card-header flex-wrap align-items-center gap-3 py-4">
             <nav class="nav nav-pills" aria-label="{{ __('store_catalog.title') }}">
                 @foreach (['products', 'services'] as $section)
-                    <button type="button" class="nav-link {{ $type === $section ? 'active' : '' }}"
-                        data-catalog-filter="{{ $section }}" aria-pressed="{{ $type === $section ? 'true' : 'false' }}"
-                        @disabled(!$ready)>{{ __('store_catalog.'.$section) }}</button>
+                    <a class="nav-link {{ $type === $section ? 'active' : '' }}"
+                        href="{{ route('funcamp-catalog.index', ['type' => $section]) }}"
+                        @if ($type === $section) aria-current="page" @endif>
+                        {{ __('store_catalog.'.$section) }}
+                    </a>
                 @endforeach
             </nav>
             @can('store.manage')
@@ -22,46 +39,79 @@
                     <i class="fa fa-whatsapp" aria-hidden="true"></i>
                     {{ __('store_catalog.notification_settings') }}
                 </a>
-            @endcan
-            @if ($ready)
-                @can('store.manage')
-                    @foreach (['products', 'services'] as $section)
-                        <div class="{{ $type === $section ? 'd-flex' : 'd-none' }} flex-wrap gap-2" data-catalog-actions="{{ $section }}">
-                            <button type="button" class="btn btn-primary" data-catalog-form="{{ route('funcamp-catalog.create', ['type' => $section, 'modal' => 1]) }}">
-                                {{ __('store_catalog.add_'.$section) }}
+                @if ($ready)
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#store-catalog-create-modal">
+                            {{ __('store_catalog.add_'.$type) }}
+                        </button>
+                        @if ($type === 'products')
+                            <button type="button" class="btn btn-light-primary" data-bs-toggle="modal" data-bs-target="#store-catalog-copy-modal">
+                                {{ __('store_catalog.copy_stock') }}
                             </button>
-                            @if ($section === 'products')
-                                <button type="button" class="btn btn-light-primary" data-catalog-form="{{ route('funcamp-catalog.create', ['type' => $section, 'mode' => 'copy', 'modal' => 1]) }}">
-                                    {{ __('store_catalog.copy_stock') }}
-                                </button>
-                            @endif
-                        </div>
-                    @endforeach
-                @endcan
-            @endif
+                        @endif
+                    </div>
+                @endif
+            @endcan
         </div>
+
         <div class="card-body">
             @if (!$ready)
                 <div class="alert alert-warning mb-0">{{ __('store_catalog.schema_pending') }}</div>
             @else
-                <p data-catalog-status role="status"></p>
-                <button type="button" class="btn btn-light" data-catalog-retry hidden>{{ __('store_catalog.retry') }}</button>
-                <div class="table-responsive" data-catalog-table hidden>
+                <div class="table-responsive">
                     <table class="table align-middle">
-                        <thead><tr>
-                            <th>{{ __('store_catalog.name') }}</th>
-                            <th>{{ __('store_catalog.unit_price') }}</th>
-                            <th data-catalog-stock>{{ __('store_catalog.stock') }}</th>
-                            <th>{{ __('store_catalog.active') }}</th>
-                            @can('store.manage') <th></th> @endcan
-                        </tr></thead>
-                        <tbody data-catalog-rows></tbody>
+                        <thead>
+                            <tr>
+                                <th>{{ __('store_catalog.name') }}</th>
+                                <th>{{ __('store_catalog.unit_price') }}</th>
+                                @if ($type === 'products') <th>{{ __('store_catalog.stock') }}</th> @endif
+                                <th>{{ __('store_catalog.active') }}</th>
+                                @can('store.manage') <th></th> @endcan
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($items as $item)
+                                <tr>
+                                    <td>{{ app()->getLocale() === 'ar' ? ($item->name_ar ?: $item->name) : ($item->name_en ?: $item->name) }}</td>
+                                    <td>
+                                        {{ $type === 'services' && (float) $item->unit_price === 0.0
+                                            ? __('store_catalog.free')
+                                            : number_format((float) $item->unit_price, 2).' AED' }}
+                                    </td>
+                                    @if ($type === 'products') <td>{{ $item->available_quantity ?? 0 }}</td> @endif
+                                    <td>{{ $item->active ? __('store_catalog.enabled') : __('store_catalog.disabled') }}</td>
+                                    @can('store.manage')
+                                        <td class="text-end">
+                                            <a class="btn btn-sm btn-light" href="#store-catalog-edit-modal-{{ $item->id }}"
+                                                data-bs-toggle="modal">
+                                                {{ __('store_catalog.edit') }}
+                                            </a>
+                                        </td>
+                                    @endcan
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="{{ $type === 'products' ? 5 : 4 }}" class="text-center text-muted">
+                                        {{ __('store_catalog.empty') }}
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
                     </table>
                 </div>
-                <div class="mt-3" data-catalog-pages hidden>
-                    <button type="button" class="btn btn-sm btn-light" data-catalog-prev>{{ __('dashboard.previous') }}</button>
-                    <span class="mx-2" data-catalog-page></span>
-                    <button type="button" class="btn btn-sm btn-light" data-catalog-next>{{ __('dashboard.next') }}</button>
+
+                <div class="mt-3 d-flex align-items-center gap-3">
+                    @if ($items->previousPageUrl())
+                        <a class="btn btn-sm btn-light" href="{{ $items->previousPageUrl() }}">{{ __('dashboard.previous') }}</a>
+                    @else
+                        <button type="button" class="btn btn-sm btn-light" disabled>{{ __('dashboard.previous') }}</button>
+                    @endif
+                    <span>{{ $items->currentPage() }}</span>
+                    @if ($items->nextPageUrl())
+                        <a class="btn btn-sm btn-light" href="{{ $items->nextPageUrl() }}">{{ __('dashboard.next') }}</a>
+                    @else
+                        <button type="button" class="btn btn-sm btn-light" disabled>{{ __('dashboard.next') }}</button>
+                    @endif
                 </div>
             @endif
         </div>
@@ -70,42 +120,76 @@
 
 @if ($ready)
     @can('store.manage')
-        <div class="modal fade" id="store-catalog-modal" tabindex="-1" aria-labelledby="store-catalog-modal-title" aria-hidden="true">
+        <div class="modal fade" id="store-catalog-create-modal" tabindex="-1" aria-labelledby="store-catalog-create-modal-title" aria-hidden="true">
             <div class="modal-dialog modal-dialog-scrollable">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h2 class="modal-title fs-5" id="store-catalog-modal-title"></h2>
+                        <h2 class="modal-title fs-5" id="store-catalog-create-modal-title">{{ __('store_catalog.add_'.$type) }}</h2>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('dashboard.close') }}"></button>
                     </div>
-                    <div class="modal-body" data-catalog-modal-body></div>
+                    <div class="modal-body">
+                        @include('dashboard.funcamp-store.fields', [
+                            'type' => $type,
+                            'item' => null,
+                            'copyStock' => false,
+                            'stocks' => $stocks,
+                            'formId' => 'store-catalog-create-form',
+                            'catalogContext' => 'store-catalog-create-modal',
+                            'restoreOldInput' => old('_catalog_context') === 'store-catalog-create-modal',
+                        ])
+                    </div>
                 </div>
             </div>
         </div>
+
+        @if ($type === 'products')
+            <div class="modal fade" id="store-catalog-copy-modal" tabindex="-1" aria-labelledby="store-catalog-copy-modal-title" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h2 class="modal-title fs-5" id="store-catalog-copy-modal-title">{{ __('store_catalog.copy_stock') }}</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('dashboard.close') }}"></button>
+                        </div>
+                        <div class="modal-body">
+                            @include('dashboard.funcamp-store.fields', [
+                                'type' => 'products',
+                                'item' => null,
+                                'copyStock' => true,
+                                'stocks' => $stocks,
+                                'formId' => 'store-catalog-copy-form',
+                                'catalogContext' => 'store-catalog-copy-modal',
+                                'restoreOldInput' => old('_catalog_context') === 'store-catalog-copy-modal',
+                            ])
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        @foreach ($items as $item)
+            <div class="modal fade" id="store-catalog-edit-modal-{{ $item->id }}" tabindex="-1"
+                aria-labelledby="store-catalog-edit-modal-title-{{ $item->id }}" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h2 class="modal-title fs-5" id="store-catalog-edit-modal-title-{{ $item->id }}">{{ __('store_catalog.edit') }}</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('dashboard.close') }}"></button>
+                        </div>
+                        <div class="modal-body">
+                            @include('dashboard.funcamp-store.fields', [
+                                'type' => $type,
+                                'item' => $item,
+                                'copyStock' => false,
+                                'stocks' => collect(),
+                                'formId' => 'store-catalog-edit-form-'.$item->id,
+                                'catalogContext' => 'store-catalog-edit-modal-'.$item->id,
+                                'restoreOldInput' => old('_catalog_context') === 'store-catalog-edit-modal-'.$item->id,
+                            ])
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endforeach
     @endcan
 @endif
 @endsection
-
-@if ($ready)
-    @push('scripts')
-        <script type="module">
-            import { initStoreCatalog } from {{ Illuminate\Support\Js::from(asset('dashboard/assets/js/custom/store-catalog.js')) }};
-
-            initStoreCatalog({
-                url: {{ Illuminate\Support\Js::from(route('funcamp-catalog.index')) }},
-                type: {{ Illuminate\Support\Js::from($type) }},
-                canManage: @can('store.manage') true @else false @endcan,
-                labels: {{ Illuminate\Support\Js::from([
-                    'loading' => __('store_catalog.loading'),
-                    'loadFailed' => __('store_catalog.load_failed'),
-                    'empty' => __('store_catalog.empty'),
-                    'enabled' => __('store_catalog.enabled'),
-                    'disabled' => __('store_catalog.disabled'),
-                    'free' => __('store_catalog.free'),
-                    'edit' => __('store_catalog.edit'),
-                    'confirm' => __('dashboard.ok'),
-                    'saveFailed' => __('store_catalog.save_failed'),
-                ]) }},
-            });
-        </script>
-    @endpush
-@endif
