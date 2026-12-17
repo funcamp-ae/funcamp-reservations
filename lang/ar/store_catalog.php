@@ -47,6 +47,8 @@ return [
     'enabled' => 'نعم',
     'disabled' => 'لا',
     'edit' => 'تعديل',
+    'confirm_delete' => 'هل تريد حذف «:name» من كتالوج المتجر؟',
+    'deleted' => 'تم حذف عنصر المتجر.',
     'back' => 'رجوع',
     'save' => 'حفظ',
     'image' => 'الصورة',

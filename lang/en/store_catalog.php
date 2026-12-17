@@ -47,6 +47,8 @@ return [
     'enabled' => 'Yes',
     'disabled' => 'No',
     'edit' => 'Edit',
+    'confirm_delete' => 'Delete “:name” from the store catalog?',
+    'deleted' => 'Store catalog item deleted.',
     'back' => 'Back',
     'save' => 'Save',
     'image' => 'Image',

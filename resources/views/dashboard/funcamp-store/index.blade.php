@@ -71,8 +71,9 @@
                         </thead>
                         <tbody>
                             @forelse ($items as $item)
+                                @php($itemName = app()->getLocale() === 'ar' ? ($item->name_ar ?: $item->name) : ($item->name_en ?: $item->name))
                                 <tr>
-                                    <td>{{ app()->getLocale() === 'ar' ? ($item->name_ar ?: $item->name) : ($item->name_en ?: $item->name) }}</td>
+                                    <td>{{ $itemName }}</td>
                                     <td>
                                         {{ $type === 'services' && (float) $item->unit_price === 0.0
                                             ? __('store_catalog.free')
@@ -86,6 +87,14 @@
                                                 data-bs-toggle="modal">
                                                 {{ __('store_catalog.edit') }}
                                             </a>
+                                            <form class="d-inline-block" method="POST"
+                                                action="{{ route('funcamp-catalog.destroy', ['type' => $type, 'id' => $item->id]) }}"
+                                                data-confirm="{{ __('store_catalog.confirm_delete', ['name' => $itemName]) }}"
+                                                onsubmit="return window.confirm(this.dataset.confirm)">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-light-danger">{{ __('dashboard.delete') }}</button>
+                                            </form>
                                         </td>
                                     @endcan
                                 </tr>

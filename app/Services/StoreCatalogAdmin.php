@@ -15,7 +15,7 @@ class StoreCatalogAdmin
     public function items(string $type): Builder
     {
         $table = $this->table($type);
-        $items = DB::table($table)->select($table.'.*');
+        $items = DB::table($table)->whereNull($table.'.deleted_at')->select($table.'.*');
 
         if ($type === 'products') {
             $items->leftJoin('store_product_stock as stock', 'stock.store_product_id', '=', $table.'.id')
@@ -78,7 +78,8 @@ class StoreCatalogAdmin
                 if ($id === null) {
                     $id = DB::table($table)->insertGetId($attributes + ['created_at' => now()]);
                 } else {
-                    abort_if(DB::table($table)->where('id', $id)->lockForUpdate()->first() === null, 404);
+                    $item = DB::table($table)->where('id', $id)->whereNull('deleted_at')->lockForUpdate()->first();
+                    abort_if($item === null, 404);
                     DB::table($table)->where('id', $id)->update($attributes);
                 }
 
@@ -93,6 +94,17 @@ class StoreCatalogAdmin
 
             throw $exception;
         }
+    }
+
+    public function delete(string $type, int $id): void
+    {
+        $now = now();
+        $deleted = DB::table($this->table($type))
+            ->where('id', $id)
+            ->whereNull('deleted_at')
+            ->update(['active' => false, 'deleted_at' => $now, 'updated_at' => $now]);
+
+        abort_if($deleted === 0, 404);
     }
 
     private function adjustStock(int $id, int $change): void

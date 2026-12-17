@@ -75,12 +75,14 @@ class StoreCatalogAdminTest extends TestCase
             $table->integer('available_quantity');
             $table->timestamps();
         });
+
+        (require database_path('migrations/2026_12_18_000001_add_deleted_at_to_store_catalog_tables.php'))->up();
     }
 
     public function test_catalog_routes_require_the_dashboard_store_permissions(): void
     {
         $routes = app('router')->getRoutes();
-        foreach (['index', 'create', 'edit', 'save', 'update'] as $name) {
+        foreach (['index', 'create', 'edit', 'save', 'update', 'destroy'] as $name) {
             $middleware = $routes->getByName('funcamp-catalog.'.$name)->gatherMiddleware();
 
             $this->assertContains('auth', $middleware);
@@ -90,6 +92,40 @@ class StoreCatalogAdminTest extends TestCase
                 $this->assertContains('can:store.manage', $middleware);
             }
         }
+    }
+
+    public function test_deleting_catalog_items_hides_them_and_preserves_their_records(): void
+    {
+        $this->withoutMiddleware();
+        $catalog = app(StoreCatalogAdmin::class);
+        $product = ['name' => 'Firewood', 'unit_price' => '30.00', 'active' => true];
+        $catalog->save('products', null, $product + ['stock_change' => 3], null);
+        $catalog->save('products', null, array_replace($product, ['name' => 'Ice', 'active' => false]), null);
+        $catalog->save('services', null, ['name' => 'Camp cleaning', 'unit_price' => '0.00', 'active' => true], null);
+
+        $productId = DB::table('store_products')->where('name', 'Firewood')->value('id');
+        $serviceId = DB::table('store_services')->where('name', 'Camp cleaning')->value('id');
+        $params = ['type' => 'products', 'id' => $productId];
+        $productDeleteUrl = route('funcamp-catalog.destroy', $params);
+
+        $this->post($productDeleteUrl, ['_method' => 'DELETE'])
+            ->assertRedirect(route('funcamp-catalog.index', ['type' => 'products']))
+            ->assertSessionHas('success', __('store_catalog.deleted'));
+        $this->deleteJson(route('funcamp-catalog.destroy', ['type' => 'services', 'id' => $serviceId]))
+            ->assertOk()
+            ->assertJsonPath('message', __('store_catalog.deleted'));
+
+        $this->assertSoftDeleted('store_products', ['id' => $productId, 'active' => false]);
+        $this->assertSoftDeleted('store_services', ['id' => $serviceId, 'active' => false]);
+        $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $productId, 'available_quantity' => 3]);
+        $this->getJson(route('funcamp-catalog.index'))
+            ->assertOk()
+            ->assertJsonCount(1, 'products.items')
+            ->assertJsonPath('products.items.0.name', 'Ice')
+            ->assertJsonCount(0, 'services.items');
+        $this->get(route('funcamp-catalog.edit', $params))->assertNotFound();
+        $this->putJson(route('funcamp-catalog.update', $params), $product)->assertNotFound();
+        $this->deleteJson($productDeleteUrl)->assertNotFound();
     }
 
     public function test_it_copies_stock_details_without_changing_legacy_quantities_and_accepts_free_services(): void

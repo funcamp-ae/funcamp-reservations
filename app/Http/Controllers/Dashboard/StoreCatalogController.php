@@ -116,8 +116,21 @@ class StoreCatalogController extends Controller
 
         $catalog->save($type, $id, $input, $request->file('image'));
 
+        return $this->catalogResponse($request, $type, __('store_catalog.saved'));
+    }
+
+    public function destroy(Request $request, StoreCatalogAdmin $catalog, string $type, int $id): JsonResponse|RedirectResponse
+    {
+        abort_unless($this->schemaReady(), 503);
+
+        $catalog->delete($type, $id);
+
+        return $this->catalogResponse($request, $type, __('store_catalog.deleted'));
+    }
+
+    private function catalogResponse(Request $request, string $type, string $message): JsonResponse|RedirectResponse
+    {
         $url = route('funcamp-catalog.index', ['type' => $type]);
-        $message = __('store_catalog.saved');
 
         if ($request->expectsJson()) {
             return response()->json(['message' => $message, 'redirect_url' => $url]);
@@ -128,8 +141,8 @@ class StoreCatalogController extends Controller
 
     private function schemaReady(): bool
     {
-        return Schema::hasColumns('store_products', ['name_ar', 'name_en', 'image_url'])
-            && Schema::hasColumns('store_services', ['name_ar', 'name_en', 'image_url'])
+        return Schema::hasColumns('store_products', ['name_ar', 'name_en', 'image_url', 'deleted_at'])
+            && Schema::hasColumns('store_services', ['name_ar', 'name_en', 'image_url', 'deleted_at'])
             && Schema::hasTable('store_product_stock');
     }
 }
