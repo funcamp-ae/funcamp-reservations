@@ -61,6 +61,10 @@ class StoreCatalogAdmin
             'updated_at' => now(),
         ];
 
+        if (array_key_exists('description', $input)) {
+            $attributes['description'] = $input['description'];
+        }
+
         $imagePath = null;
         if ($source?->image) {
             $attributes['image_url'] = $source->image;

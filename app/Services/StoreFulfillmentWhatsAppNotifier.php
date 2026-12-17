@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -10,12 +11,10 @@ use Throwable;
 
 final class StoreFulfillmentWhatsAppNotifier
 {
-    private WhatsAppService $whatsApp;
-
-    public function __construct(WhatsAppService $whatsApp)
-    {
-        $this->whatsApp = $whatsApp;
-    }
+    public function __construct(
+        private WhatsAppService $whatsApp,
+        private StoreFulfillmentOrderPdf $pdf,
+    ) {}
 
     public function notify(array $fulfillmentIds): void
     {
@@ -47,14 +46,39 @@ final class StoreFulfillmentWhatsAppNotifier
         $orders = DB::table('store_fulfillments as fulfillment')
             ->join('store_orders as orders', 'orders.id', '=', 'fulfillment.store_order_id')
             ->whereIn('fulfillment.id', $fulfillmentIds)
-            ->get(['fulfillment.id as fulfillment_id', 'orders.id as order_id']);
+            ->get(['fulfillment.id as fulfillment_id', 'orders.*']);
+        $orderIds = $orders->pluck('id');
         $linesByOrder = DB::table('store_order_lines')
-            ->whereIn('store_order_id', $orders->pluck('order_id'))
+            ->whereIn('store_order_id', $orderIds)
             ->orderBy('id')
-            ->get(['store_order_id', 'item_name_snapshot', 'quantity'])
+            ->get()
             ->groupBy('store_order_id');
+        $reservations = Order::with('services:id,name')->whereIn('id', $orders->pluck('icamp_order_id'))
+            ->get(['id', 'date'])->keyBy('id');
+        $customers = DB::table('customers')->whereIn('id', $orders->pluck('icamp_customer_id'))
+            ->get(['id', 'name', 'phone'])->keyBy('id');
+        $paidOrders = Schema::hasColumn('store_payments', 'refund_status')
+            ? DB::table('store_payments')->whereIn('store_order_id', $orderIds)
+                ->where('status', 'paid')->whereNull('refund_status')->distinct()->pluck('store_order_id')->flip()
+            : collect();
 
         foreach ($orders as $order) {
+            $reservation = $reservations->get($order->icamp_order_id);
+            $camp = ($order->camp_name_snapshot ?? null) ?: $reservation?->services->pluck('name')->unique()->join(' / ');
+            $camp = $camp ?: '-';
+            $customer = $customers->get($order->icamp_customer_id);
+            $lines = $linesByOrder->get($order->id, collect());
+            [$payment, $paymentLabel, $indicator] = match (true) {
+                (float) $order->total_amount === 0.0 => ['NO PAYMENT REQUIRED', 'لا يتطلب الدفع', '⚪'],
+                $paidOrders->has($order->id) => ['PAID', 'مدفوع بالكامل', '🟢'],
+                default => ['PAYMENT NOT CONFIRMED', 'الدفع غير مؤكد', '🟠'],
+            };
+            $message = "🏕️ FUNCAMP / NEW STORE ORDER\n\n"
+                ."📍 {$camp}\n"
+                ."🧾 Order #{$order->id}\n"
+                ."{$indicator} {$payment}";
+            $attachment = null;
+
             foreach ($recipients as $recipient) {
                 $now = now();
                 $inserted = DB::table('store_fulfillment_alerts')->insertOrIgnore([
@@ -70,15 +94,9 @@ final class StoreFulfillmentWhatsAppNotifier
                     continue;
                 }
 
-                $items = $linesByOrder->get($order->order_id, collect())
-                    ->map(fn (object $line): string => $line->item_name_snapshot.' × '.$line->quantity)
-                    ->implode(', ');
-                $message = "A new store order is ready for fulfillment.\n"
-                    ."Order #{$order->order_id}\n"
-                    ."Items: {$items}\n"
-                    .'Open: '.route('store-fulfillment.index');
                 try {
-                    $sent = $this->whatsApp->sendTextMessage($recipient->phone, $message);
+                    $attachment ??= $this->pdf->render($order, $lines, $reservation, $customer, $camp, $payment, $paymentLabel);
+                    $sent = $this->whatsApp->sendFileContents($recipient->phone, "store-order-{$order->id}.pdf", $attachment, $message);
                 } catch (Throwable $failure) {
                     $sent = false;
                     Log::warning('Store fulfillment WhatsApp send raised an exception', [

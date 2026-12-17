@@ -41,6 +41,7 @@ return [
     'name' => 'Display name',
     'name_en' => 'English name',
     'name_ar' => 'Arabic name',
+    'description' => 'Description',
     'unit_price' => 'Unit price',
     'stock' => 'Available stock',
     'active' => 'Active in the store',

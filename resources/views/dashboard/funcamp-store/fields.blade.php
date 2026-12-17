@@ -30,6 +30,10 @@
         <input id="{{ $fieldPrefix }}-name_ar" name="name_ar" class="form-control" dir="rtl" maxlength="255" value="{{ $restoreOldInput ? old('name_ar', $item->name_ar ?? '') : ($item->name_ar ?? '') }}">
     </div>
     <div class="mb-4">
+        <label for="{{ $fieldPrefix }}-description" class="form-label">{{ __('store_catalog.description') }}</label>
+        <textarea id="{{ $fieldPrefix }}-description" name="description" class="form-control" dir="auto" rows="3" maxlength="2000">{{ $restoreOldInput ? old('description', $item->description ?? '') : ($item->description ?? '') }}</textarea>
+    </div>
+    <div class="mb-4">
         <label for="{{ $fieldPrefix }}-unit_price" class="form-label">{{ __('store_catalog.unit_price') }} (AED)</label>
         <input id="{{ $fieldPrefix }}-unit_price" name="unit_price" class="form-control" type="number" step="0.01" min="{{ $type === 'services' ? '0' : '0.01' }}"
             value="{{ $restoreOldInput ? old('unit_price', isset($item) ? (string) $item->unit_price : ($type === 'services' ? '0.00' : '')) : (isset($item) ? (string) $item->unit_price : ($type === 'services' ? '0.00' : '')) }}" @if (!$copyStock) required @endif>

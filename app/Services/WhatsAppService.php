@@ -64,11 +64,27 @@ class WhatsAppService
     public function sendFile($phoneNumber, $filePath, $caption = null)
     {
         try {
+            $contents = file_get_contents($filePath);
+
+            return $contents !== false && $this->sendFileContents($phoneNumber, basename($filePath), $contents, $caption);
+        } catch (\Exception $e) {
+            Log::error('WhatsApp file could not be read', [
+                'file' => $filePath,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    public function sendFileContents(string $phoneNumber, string $filename, string $contents, ?string $caption = null): bool
+    {
+        try {
             $response = Http::withToken($this->token)
                 ->withHeaders([
                     'Accept' => 'application/json',
                 ])
-                ->attach('file', file_get_contents($filePath), basename($filePath))
+                ->attach('file', $contents, $filename)
                 ->post($this->apiUrl . '/api/whatsapp/v1/' . $this->instanceId . '/send-file', [
                     'chatId' => $this->formatPhoneNumber($phoneNumber),
                     'caption' => $caption
@@ -77,7 +93,7 @@ class WhatsAppService
             Log::info('WhatsApp file sent', [
                 'phone' => $phoneNumber,
                 'chat_id' => $this->formatPhoneNumber($phoneNumber),
-                'file' => $filePath,
+                'file' => $filename,
                 'status_code' => $response->status(),
                 'response_body' => $response->body(),
                 'response_json' => $response->json(),
@@ -88,7 +104,7 @@ class WhatsAppService
         } catch (\Exception $e) {
             Log::error('WhatsApp file send failed', [
                 'phone' => $phoneNumber,
-                'file' => $filePath,
+                'file' => $filename,
                 'error' => $e->getMessage()
             ]);
             return false;
