@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 class ReservationStoreOrdersTest extends TestCase
@@ -152,10 +153,15 @@ class ReservationStoreOrdersTest extends TestCase
 
         require_once database_path('migrations/2022_07_01_210154_create_permission_tables.php');
         (new \CreatePermissionTables)->up();
-        $superAdmin = (new User)->forceFill(['id' => 1, 'user_type' => 1, 'is_active' => 1]);
-        $this->actingAs($superAdmin);
+        $employee = (new User)->forceFill(['id' => 42, 'user_type' => 1, 'is_active' => 1]);
+        $employee->setRelation('roles', $employee->newCollection());
+        $employee->setRelation('permissions', $employee->newCollection([
+            Permission::create(['name' => 'customer.myrequests.show', 'guard_name' => 'web', 'nickname_ar' => 'طلباتي', 'nickname_en' => 'My Requests']),
+            Permission::create(['name' => 'bookings.view', 'guard_name' => 'web', 'nickname_ar' => 'عرض الحجز', 'nickname_en' => 'View reservation']),
+        ]));
+        $this->actingAs($employee);
         $request = Request::create('/orders/41/my-requests');
-        $request->setUserResolver(fn () => $superAdmin);
+        $request->setUserResolver(fn () => $employee);
         $reservation = (new Order)->forceFill(['id' => 41]);
         $controller = app(ReservationStoreOrdersController::class);
 

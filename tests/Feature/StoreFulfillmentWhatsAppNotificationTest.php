@@ -88,7 +88,7 @@ class StoreFulfillmentWhatsAppNotificationTest extends TestCase
 
     public function test_scheduler_notifies_only_selected_staff_once_per_new_fulfillment(): void
     {
-        $adminId = $this->createStaff('admin', 'Admin', '971501111111');
+        $adminId = DB::table('users')->insertGetId(['name' => 'Selected user', 'phone' => '971501111111', 'is_active' => true]);
         $employeeId = $this->createStaff('employee', 'Employee', '971502222222');
         DB::table('store_fulfillment_notification_recipients')->insert([
             'recipient_id' => $adminId,
@@ -113,6 +113,7 @@ class StoreFulfillmentWhatsAppNotificationTest extends TestCase
         app(PublishStoreFulfillments::class)->run();
         app(PublishStoreFulfillments::class)->run();
 
+        Event::assertDispatchedTimes(StoreFulfillmentsChanged::class, 1);
         Http::assertSentCount(1);
         Http::assertSent(fn ($request): bool =>
             str_contains($request->url(), '/test-instance/send-text-safe')
@@ -130,6 +131,24 @@ class StoreFulfillmentWhatsAppNotificationTest extends TestCase
             'fulfillment_id' => 34,
             'recipient_id' => $employeeId,
         ]);
+        $this->assertNotNull(DB::table('store_fulfillments')->where('id', 34)->value('first_alert_queued_at'));
+    }
+
+    public function test_whatsapp_batch_failure_does_not_repeat_the_browser_broadcast(): void
+    {
+        $id = DB::table('users')->insertGetId(['name' => 'Selected user', 'phone' => '971501111111', 'is_active' => true]);
+        DB::table('store_fulfillment_notification_recipients')->insert(['recipient_id' => $id]);
+        DB::table('store_orders')->insert(['id' => 12]);
+        DB::table('store_fulfillments')->insert(['id' => 34, 'store_order_id' => 12, 'status' => 'new']);
+        DB::unprepared("CREATE TRIGGER fail_alert BEFORE INSERT ON store_fulfillment_alerts BEGIN SELECT RAISE(ABORT, 'notification persistence failed'); END");
+        Event::fake([StoreFulfillmentsChanged::class]);
+        Http::fake();
+
+        app(PublishStoreFulfillments::class)->run();
+        app(PublishStoreFulfillments::class)->run();
+
+        Event::assertDispatchedTimes(StoreFulfillmentsChanged::class, 1);
+        Http::assertNothingSent();
         $this->assertNotNull(DB::table('store_fulfillments')->where('id', 34)->value('first_alert_queued_at'));
     }
 

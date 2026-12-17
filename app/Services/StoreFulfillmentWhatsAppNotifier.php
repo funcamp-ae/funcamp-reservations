@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Throwable;
 
 final class StoreFulfillmentWhatsAppNotifier
 {
@@ -18,11 +19,7 @@ final class StoreFulfillmentWhatsAppNotifier
 
     public function notify(array $fulfillmentIds): void
     {
-        if ($fulfillmentIds === []
-            || ! Schema::hasTable('store_fulfillment_notification_recipients')
-            || ! Schema::hasColumns('store_fulfillment_alerts', ['kind', 'channel', 'status'])
-            || ! Schema::hasTable('store_orders')
-            || ! Schema::hasTable('store_order_lines')) {
+        if ($fulfillmentIds === [] || ! Schema::hasTable('store_fulfillment_notification_recipients')) {
             return;
         }
 
@@ -31,8 +28,14 @@ final class StoreFulfillmentWhatsAppNotifier
             return;
         }
 
-        $recipients = User::query()->role(['admin', 'employee'])
-            ->whereIn('id', $recipientIds)
+        if (! Schema::hasColumns('store_fulfillment_alerts', ['kind', 'channel', 'status'])
+            || ! Schema::hasTable('store_orders') || ! Schema::hasTable('store_order_lines')) {
+            Log::warning('Store fulfillment WhatsApp tables are unavailable');
+
+            return;
+        }
+
+        $recipients = User::query()->whereIn('id', $recipientIds)
             ->where('is_active', true)
             ->whereNotNull('phone')
             ->where('phone', '<>', '')
@@ -74,7 +77,16 @@ final class StoreFulfillmentWhatsAppNotifier
                     ."Order #{$order->order_id}\n"
                     ."Items: {$items}\n"
                     .'Open: '.route('store-fulfillment.index');
-                $sent = $this->whatsApp->sendTextMessage($recipient->phone, $message);
+                try {
+                    $sent = $this->whatsApp->sendTextMessage($recipient->phone, $message);
+                } catch (Throwable $failure) {
+                    $sent = false;
+                    Log::warning('Store fulfillment WhatsApp send raised an exception', [
+                        'fulfillment_id' => $order->fulfillment_id,
+                        'recipient_id' => $recipient->id,
+                        'error_type' => $failure::class,
+                    ]);
+                }
 
                 DB::table('store_fulfillment_alerts')
                     ->where('fulfillment_id', $order->fulfillment_id)

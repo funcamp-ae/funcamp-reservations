@@ -46,6 +46,6 @@ final class ReservationStoreOrdersController extends Controller
 
     private function canStartFulfillment(User $user): bool
     {
-        return $user->isActive() && ($user->getKey() === 1 || $user->hasAnyRole(['employee', 'admin', 'super-admin']));
+        return $user->isActive() && $user->isAdmin();
     }
 }

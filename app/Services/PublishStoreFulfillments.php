@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Events\StoreFulfillmentsChanged;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Throwable;
 
 final class PublishStoreFulfillments
 {
@@ -28,8 +30,15 @@ final class PublishStoreFulfillments
         }
 
         event(new StoreFulfillmentsChanged());
-        $this->whatsAppNotifier->notify($ids->all());
-
         $pending->whereIn('id', $ids)->update(['first_alert_queued_at' => now('UTC')]);
+
+        try {
+            $this->whatsAppNotifier->notify($ids->all());
+        } catch (Throwable $failure) {
+            Log::warning('Store fulfillment WhatsApp batch failed', [
+                'fulfillment_ids' => $ids->all(),
+                'error_type' => $failure::class,
+            ]);
+        }
     }
 }
