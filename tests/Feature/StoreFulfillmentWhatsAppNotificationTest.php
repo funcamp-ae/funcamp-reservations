@@ -162,6 +162,9 @@ class StoreFulfillmentWhatsAppNotificationTest extends TestCase
         $this->assertStringContainsString('Store Admin', $html);
         $this->assertStringContainsString('971501111111', $html);
         $this->assertContains('can:store.manage', $route->gatherMiddleware());
+        $this->assertContains('can:store.show', $route->gatherMiddleware());
+        $this->assertContains('admin', $route->gatherMiddleware());
+        $this->assertNotContains('role:employee|admin', $route->gatherMiddleware());
     }
 
     private function createStaff(string $roleName, string $name, string $phone): int

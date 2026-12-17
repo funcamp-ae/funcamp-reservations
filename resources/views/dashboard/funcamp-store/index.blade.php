@@ -17,6 +17,12 @@
                         @disabled(!$ready)>{{ __('store_catalog.'.$section) }}</button>
                 @endforeach
             </nav>
+            @can('store.manage')
+                <a class="btn btn-light-success" href="{{ route('store-fulfillment.settings') }}">
+                    <i class="fa fa-whatsapp" aria-hidden="true"></i>
+                    {{ __('store_catalog.notification_settings') }}
+                </a>
+            @endcan
             @if ($ready)
                 @can('store.manage')
                     @foreach (['products', 'services'] as $section)
