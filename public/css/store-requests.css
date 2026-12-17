@@ -85,6 +85,15 @@
 .store-requests-stat { display: flex; align-items: start; gap: 10px; padding: 13px; font-weight: 700; }
 .store-requests-stat i { font-size: 19px; margin-block-start: 3px; color: #90663d; }
 .store-requests-stat[data-status="new"] i { color: #287eb0; }
+.store-requests-new-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-inline-start: 3px;
+    border-radius: 50%;
+    background: #c62130;
+    vertical-align: middle;
+}
 .store-requests-stat[data-status="in_progress"] i { color: #9f721c; }
 .store-requests-stat[data-status="in_transit"] i { color: #7965a4; }
 .store-requests-stat[data-status="delivered"] i { color: #2f8058; }

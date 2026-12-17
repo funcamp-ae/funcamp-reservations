@@ -66,6 +66,7 @@ class StoreRequestsTest extends TestCase
         $this->get($url)->assertOk()->assertSee('متابعة الطلبات')->assertSee('بدء التجهيز');
         $this->get($url, ['X-Store-Requests-Refresh' => '1'])->assertOk()
             ->assertSee('Gold Camp')->assertSee('Test Guest')->assertSee('Firewood')
+            ->assertSee('class="store-requests-new-dot"', false)
             ->assertSee('data-selected-order="1"', false)
             ->assertDontSee('>#2<', false);
 
@@ -84,6 +85,8 @@ class StoreRequestsTest extends TestCase
         $this->post($url, ['from' => 'new'])->assertRedirect(route('funcamp-catalog.requests', ['order' => 1]));
         $this->post($url, ['from' => 'new'])->assertSessionHas('warning');
         $this->assertDatabaseHas('store_fulfillments', ['store_order_id' => 1, 'status' => 'in_progress']);
+        $this->get(route('funcamp-catalog.requests'), ['X-Store-Requests-Refresh' => '1'])
+            ->assertOk()->assertDontSee('class="store-requests-new-dot"', false);
         $this->post($url, ['from' => 'in_progress'])->assertSessionHas('success');
         $this->assertDatabaseHas('store_fulfillments', ['store_order_id' => 1, 'status' => 'in_transit']);
 

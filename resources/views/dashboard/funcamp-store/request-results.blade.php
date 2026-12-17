@@ -9,7 +9,12 @@
         <div class="store-requests-card store-requests-stat" data-status="{{ $status }}">
             <i class="fas fa-{{ $icon }}" aria-hidden="true"></i>
             <div>
-                <span>{{ __('store_requests.'.$status) }}</span>
+                <span>
+                    {{ __('store_requests.'.$status) }}
+                    @if ($status === 'new' && ($summary['new'] ?? 0) > 0)
+                        <span class="store-requests-new-dot" aria-hidden="true"></span>
+                    @endif
+                </span>
                 <strong>{{ number_format($summary[$status] ?? 0) }}</strong>
             </div>
         </div>
