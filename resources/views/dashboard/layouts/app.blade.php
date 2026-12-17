@@ -1003,7 +1003,10 @@ a.btn-primary{
 	<!--end::Bootstrap-->
 
     @auth
-        <script defer src="{{ asset('js/store-fulfillment-indicator.js') }}"></script>
+        <script defer src="{{ asset('js/store-fulfillment-indicator.js') }}?v=2"
+            data-store-notification-title="{{ __('store_catalog.notification_title') }}"
+            data-store-notification-body="{{ __('store_catalog.notification_body') }}"
+            data-store-notification-icon="{{ asset('images/logo.png') }}"></script>
     @endauth
 
 	<!--begin::Chat Configuration-->

@@ -70,20 +70,6 @@
                                     <span class="fs-8 opacity-75 pe-3">{{ auth()->user()->unreadNotifications->count() }} @lang('dashboard.unread')</span>
                                 @endauth
                             </h3>
-                            <div class="px-9 pb-3 d-none" data-store-notification-controls>
-                                <button type="button" class="btn btn-sm btn-light-primary" aria-pressed="false"
-                                    data-store-notification-key="store-notifications:{{ auth()->id() }}"
-                                    data-enable-text="{{ __('store_catalog.enable_notifications') }}"
-                                    data-disable-text="{{ __('store_catalog.disable_notifications') }}"
-                                    data-notification-title="{{ __('store_catalog.notification_title') }}"
-                                    data-notification-body="{{ __('store_catalog.notification_body') }}"
-                                    data-notification-icon="{{ asset('images/logo.png') }}">
-                                    {{ __('store_catalog.enable_notifications') }}
-                                </button>
-                                <p class="text-muted mt-2 mb-0" role="status" data-store-notification-permission hidden>
-                                    {{ __('store_catalog.notification_permission') }}
-                                </p>
-                            </div>
                             <!--end::Title-->
                         </div>
                         <!--end::Heading-->

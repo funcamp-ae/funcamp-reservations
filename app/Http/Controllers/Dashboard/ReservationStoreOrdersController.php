@@ -20,17 +20,19 @@ final class ReservationStoreOrdersController extends Controller
 
         return view('dashboard.funcamp-store.reservation-orders', [
             'order' => $order,
-            'viewedFulfillmentId' => $storeOrders->latestNewFulfillmentId($order->getKey()),
+            'viewedFulfillmentId' => $storeOrders->newFulfillmentIndicator($order->getKey())['latest_id'],
             'requests' => $storeOrders->forReservation($order->getKey()),
             'canStartFulfillment' => $this->canStartFulfillment($request->user()),
         ]);
     }
 
-    public function indicator(Order $order, ReservationStoreOrders $storeOrders): JsonResponse
+    public function indicator(Request $request, Order $order, ReservationStoreOrders $storeOrders): JsonResponse
     {
         abort_unless(Gate::any(['view', 'update'], $order), 403);
 
-        return response()->json(['latest_id' => $storeOrders->latestNewFulfillmentId($order->getKey())])
+        $input = $request->validate(['after' => ['sometimes', 'integer', 'min:0']]);
+
+        return response()->json($storeOrders->newFulfillmentIndicator($order->getKey(), (int) ($input['after'] ?? 0)))
             ->header('Cache-Control', 'private, no-store');
     }
 

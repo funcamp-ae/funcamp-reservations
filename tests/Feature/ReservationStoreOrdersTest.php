@@ -120,14 +120,16 @@ class ReservationStoreOrdersTest extends TestCase
         }
 
         $requests = app(ReservationStoreOrders::class);
-        $this->assertSame(2, $requests->latestNewFulfillmentId(41));
-        $this->assertSame(3, $requests->latestNewFulfillmentId(42));
+        $this->assertSame(['latest_id' => 2, 'unread_count' => 2], $requests->newFulfillmentIndicator(41));
+        $this->assertSame(['latest_id' => 2, 'unread_count' => 1], $requests->newFulfillmentIndicator(41, 1));
+        $this->assertSame(['latest_id' => 0, 'unread_count' => 0], $requests->newFulfillmentIndicator(41, 2));
+        $this->assertSame(['latest_id' => 3, 'unread_count' => 1], $requests->newFulfillmentIndicator(42));
         $this->assertFalse($requests->startFulfillment(41, 4));
         $this->assertFalse($requests->startFulfillment(41, 7));
         $this->assertTrue($requests->startFulfillment(41, 2));
         $this->assertTrue($requests->startFulfillment(41, 2));
         $this->assertSame('in_progress', $requests->forReservation(41)->items()[0]->fulfillment_status);
-        $this->assertSame(1, $requests->latestNewFulfillmentId(41));
+        $this->assertSame(['latest_id' => 1, 'unread_count' => 1], $requests->newFulfillmentIndicator(41));
         $this->assertDatabaseHas('store_fulfillments', ['store_order_id' => 4, 'status' => 'new']);
         $this->assertDatabaseHas('store_fulfillments', ['store_order_id' => 7, 'status' => 'new']);
     }

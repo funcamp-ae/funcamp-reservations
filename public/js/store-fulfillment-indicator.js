@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const seenKey = link?.dataset.fulfillmentSeenKey;
     let latestId = 0;
     let seenId = 0;
+    let unreadCount = 0;
     let request;
 
     function readSeenId() {
@@ -22,11 +23,13 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch {
             // Keep the acknowledgement in memory for this page.
         }
+        unreadCount = 0;
         render();
     }
 
     function render() {
-        badge.hidden = latestId <= seenId;
+        badge.textContent = String(unreadCount);
+        badge.classList.toggle('d-none', unreadCount === 0);
     }
 
     async function refresh() {
@@ -34,18 +37,23 @@ document.addEventListener('DOMContentLoaded', () => {
         request?.abort();
         request = new AbortController();
         const currentRequest = request;
+        readSeenId();
+        const after = seenId;
+        const url = new URL(link.dataset.fulfillmentIndicator, window.location.origin);
+        url.searchParams.set('after', String(after));
 
         try {
-            const response = await fetch(link.dataset.fulfillmentIndicator, {
+            const response = await fetch(url, {
                 headers: { Accept: 'application/json' },
                 signal: currentRequest.signal,
             });
             if (!response.ok) return;
-            const { latest_id } = await response.json();
-            if (currentRequest !== request || !Number.isSafeInteger(latest_id)) return;
+            const { latest_id, unread_count } = await response.json();
+            if (currentRequest !== request || after !== seenId
+                || !Number.isSafeInteger(latest_id) || !Number.isSafeInteger(unread_count) || unread_count < 0) return;
 
             latestId = latest_id;
-            readSeenId();
+            unreadCount = unread_count;
             render();
         } catch {
             // Subscription and focus changes will refresh the indicator again.
@@ -62,7 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
         window.addEventListener('storage', (event) => {
             if (event.key === seenKey) {
                 readSeenId();
-                render();
+                refresh();
             }
         });
         refresh();
@@ -77,26 +85,35 @@ document.addEventListener('DOMContentLoaded', () => {
         .subscribed(refresh);
 
     function setupNotifications() {
-        const button = document.querySelector('[data-store-notification-key]');
-        if (!button || !('Notification' in window)) return;
+        const config = document.querySelector('[data-store-notification-title]');
+        const Notifications = window.Notification;
+        if (!config || !Notifications) return;
 
-        const key = button.dataset.storeNotificationKey;
-        const controls = button.closest('[data-store-notification-controls]');
-        const hint = controls.querySelector('[data-store-notification-permission]');
         const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const permissionKey = 'store-notification-permission-attempt';
         let audio;
-        let enabled = false;
+        let requestingPermission = false;
 
-        try {
-            enabled = localStorage.getItem(key) === '1';
-        } catch {
-            // The user can still enable notifications for this page.
+        function alreadyAttempted(phase) {
+            try {
+                return sessionStorage.getItem(`${permissionKey}:${phase}`) === '1';
+            } catch {
+                return false;
+            }
         }
 
-        function updateButton() {
-            const active = enabled && Notification.permission === 'granted';
-            button.textContent = active ? button.dataset.disableText : button.dataset.enableText;
-            button.setAttribute('aria-pressed', String(active));
+        async function askPermission(phase) {
+            if (Notifications.permission !== 'default' || requestingPermission || alreadyAttempted(phase)) return;
+
+            requestingPermission = true;
+            try {
+                await Notifications.requestPermission();
+                sessionStorage.setItem(`${permissionKey}:${phase}`, '1');
+            } catch {
+                // The browser can block a request without changing the permission.
+            } finally {
+                requestingPermission = false;
+            }
         }
 
         function unlockAudio() {
@@ -106,7 +123,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         function playSound() {
-            if (audio?.state !== 'running' || !document.hasFocus()) return;
             const tone = audio.createOscillator();
             const volume = audio.createGain();
             const start = audio.currentTime;
@@ -119,47 +135,28 @@ document.addEventListener('DOMContentLoaded', () => {
             tone.stop(start + 0.2);
         }
 
-        button.addEventListener('click', async () => {
-            button.disabled = true;
-            hint.hidden = true;
-            try {
-                if (enabled && Notification.permission === 'granted') {
-                    enabled = false;
-                } else {
-                    unlockAudio();
-                    const permission = Notification.permission === 'default'
-                        ? await Notification.requestPermission()
-                        : Notification.permission;
-                    enabled = permission === 'granted';
-                    hint.hidden = enabled;
-                }
-                localStorage.setItem(key, enabled ? '1' : '0');
-            } catch {
-                hint.hidden = enabled;
-            } finally {
-                button.disabled = false;
-                updateButton();
-            }
-        });
+        function onInteraction(event) {
+            if (!event.isTrusted || requestingPermission) return;
+            document.removeEventListener('click', onInteraction, true);
+            document.removeEventListener('keydown', onInteraction, true);
+            if (Notifications.permission === 'denied') return;
+            askPermission('interaction');
+            unlockAudio();
+        }
 
-        window.addEventListener('storage', (event) => {
-            if (event.key !== key) return;
-            enabled = event.newValue === '1';
-            updateButton();
-        });
-        document.addEventListener('pointerdown', () => { if (enabled) unlockAudio(); }, { once: true });
-        document.addEventListener('keydown', () => { if (enabled) unlockAudio(); }, { once: true });
-        controls.classList.remove('d-none');
-        updateButton();
+        askPermission('load');
+        document.addEventListener('click', onInteraction, true);
+        document.addEventListener('keydown', onInteraction, true);
 
         return () => {
-            if (!enabled || Notification.permission !== 'granted') return;
+            if (Notifications.permission !== 'granted') return;
+            const usePageSound = audio?.state === 'running' && document.hasFocus();
             try {
-                const notification = new Notification(button.dataset.notificationTitle, {
-                    body: button.dataset.notificationBody,
-                    icon: button.dataset.notificationIcon,
+                const notification = new Notifications(config.dataset.storeNotificationTitle, {
+                    body: config.dataset.storeNotificationBody,
+                    icon: config.dataset.storeNotificationIcon,
                     tag: 'funcamp-store-fulfillment',
-                    silent: document.hasFocus(),
+                    silent: usePageSound,
                 });
                 notification.onclick = () => {
                     window.focus();
@@ -168,7 +165,7 @@ document.addEventListener('DOMContentLoaded', () => {
             } catch {
                 // Some browsers expose Notification but require a service worker.
             }
-            playSound();
+            if (usePageSound) playSound();
         };
     }
 });

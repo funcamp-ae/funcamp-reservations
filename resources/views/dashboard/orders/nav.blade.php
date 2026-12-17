@@ -20,7 +20,7 @@
                     class="nav-link text-active-primary pb-4 {{ isActiveRoute('orders.my-requests') }}"
                     @if (request()->routeIs('orders.my-requests')) aria-current="page" @endif>
                     {{ __('store_catalog.my_requests') }}
-                    <span class="badge badge-primary ms-1" data-fulfillment-badge aria-live="polite" hidden>{{ __('store_catalog.new') }}</span>
+                    <span class="badge rounded-pill bg-danger text-white ms-1 d-none" data-fulfillment-badge aria-live="polite"></span>
                 </a>
             </li>
         @endcanany

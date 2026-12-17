@@ -52,15 +52,19 @@ final class ReservationStoreOrders
             || $task->exists();
     }
 
-    public function latestNewFulfillmentId(int $reservationId): int
+    /** @return array{latest_id: int, unread_count: int} */
+    public function newFulfillmentIndicator(int $reservationId, int $afterId = 0): array
     {
         if (! Schema::hasTable('store_fulfillments') || ! Schema::hasTable('store_orders')
             || ! Schema::hasColumn('store_payments', 'refund_status')) {
-            return 0;
+            return ['latest_id' => 0, 'unread_count' => 0];
         }
 
-        return (int) DB::table('store_fulfillments')->where('status', 'new')
-            ->whereIn('store_order_id', $this->eligibleOrders($reservationId)->select('id'))->max('id');
+        $result = DB::table('store_fulfillments')->where('status', 'new')->where('id', '>', $afterId)
+            ->whereIn('store_order_id', $this->eligibleOrders($reservationId)->select('id'))
+            ->selectRaw('MAX(id) AS latest_id, COUNT(*) AS unread_count')->first();
+
+        return ['latest_id' => (int) $result->latest_id, 'unread_count' => (int) $result->unread_count];
     }
 
     private function eligibleOrders(int $reservationId): Builder
