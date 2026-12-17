@@ -9,9 +9,6 @@
                 <h1 class="card-title" id="store-fulfillment-settings-title">{{ __('store_catalog.notification_settings') }}</h1>
             </div>
             <div class="card-body">
-                @if (session('success'))
-                    <p class="alert alert-success">{{ session('success') }}</p>
-                @endif
                 @error('whatsapp_recipient_ids')
                     <p class="alert alert-danger">{{ $message }}</p>
                 @enderror
