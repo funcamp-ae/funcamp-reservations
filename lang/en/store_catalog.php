@@ -3,6 +3,7 @@
 return [
     'title' => 'FunCamp Store',
     'open_camp_store' => 'Open :camp store',
+    'print_qr' => 'Print QR',
     'my_requests' => 'My Requests',
     'notification_title' => 'FunCamp Store',
     'notification_body' => 'A new store order is ready for fulfillment.',

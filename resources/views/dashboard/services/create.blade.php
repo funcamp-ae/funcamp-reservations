@@ -102,6 +102,12 @@
                     </div>
                 </div>
 
+                @isset($service)
+                    <div class="card-body border-top py-4">
+                        <x-store-camp-qr :camp-id="$service->id" :camp-name="$service->name" printable />
+                    </div>
+                @endisset
+
                 <div id="kt_account_settings_profile_details" class="collapse show">
                     <form id="kt_ecommerce_add_service_form"
                           action="{{ isset($service) ? route('services.update', $service->id) : route('services.store') }}"

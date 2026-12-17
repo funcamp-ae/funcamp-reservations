@@ -9,7 +9,11 @@ use Illuminate\View\View;
 
 final class StoreCampQr extends Component
 {
-    public function __construct(public readonly int $campId, public readonly string $campName) {}
+    public function __construct(
+        public readonly int $campId,
+        public readonly string $campName,
+        public readonly bool $printable = false,
+    ) {}
 
     public function render(): View
     {

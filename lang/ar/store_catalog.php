@@ -3,6 +3,7 @@
 return [
     'title' => 'متجر فن كامب',
     'open_camp_store' => 'فتح متجر :camp',
+    'print_qr' => 'طباعة رمز QR',
     'my_requests' => 'طلباتي',
     'notification_title' => 'متجر فن كامب',
     'notification_body' => 'وصل طلب متجر جديد جاهز للتنفيذ.',
