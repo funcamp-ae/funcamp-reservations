@@ -14,6 +14,8 @@ return [
     'request_number' => 'Order number',
     'request_date' => 'Order date and time',
     'request_status' => 'Order status',
+    'fulfillment_status' => 'Fulfillment status',
+    'fulfillment_awaiting' => 'Awaiting fulfillment',
     'payment_status' => 'Payment status',
     'request_total' => 'Total',
     'request_items' => 'Items',

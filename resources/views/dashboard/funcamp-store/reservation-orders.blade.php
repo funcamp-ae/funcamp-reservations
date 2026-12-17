@@ -23,10 +23,13 @@
                                 <tr>
                                     <th scope="col">{{ __('store_catalog.request_number') }}</th>
                                     <th scope="col">{{ __('store_catalog.request_date') }}</th>
-                                    <th scope="col">{{ __('store_catalog.request_status') }}</th>
+                                    <th scope="col">{{ __('store_catalog.fulfillment_status') }}</th>
                                     <th scope="col">{{ __('store_catalog.payment_status') }}</th>
                                     <th scope="col">{{ __('store_catalog.request_total') }}</th>
                                     <th scope="col">{{ __('store_catalog.request_items') }}</th>
+                                    @if ($canStartFulfillment)
+                                        <th scope="col">{{ __('dashboard.actions') }}</th>
+                                    @endif
                                 </tr>
                             </thead>
                             <tbody>
@@ -34,15 +37,7 @@
                                     <tr>
                                         <th scope="row"><bdi>#{{ $storeOrder->id }}</bdi></th>
                                         <td><bdi>{{ $storeOrder->created_at ? \Illuminate\Support\Carbon::parse($storeOrder->created_at, 'UTC')->setTimezone('Asia/Dubai')->format('Y-m-d H:i') : '–' }}</bdi></td>
-                                        <td>
-                                            {{ __('store_catalog.'.($storeOrder->fulfillment_status ?? 'confirmed')) }}
-                                            @if ($canStartFulfillment && ($storeOrder->fulfillment_status ?? null) === 'new')
-                                                <form class="mt-2" method="POST" action="{{ route('orders.my-requests.start', [$order, $storeOrder->id]) }}">
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-sm btn-primary">{{ __('store_catalog.start_fulfillment') }}</button>
-                                                </form>
-                                            @endif
-                                        </td>
+                                        <td>{{ __('store_catalog.'.($storeOrder->fulfillment_status ?? 'fulfillment_awaiting')) }}</td>
                                         <td>{{ (float) $storeOrder->total_amount === 0.0 ? __('store_catalog.no_payment_required') : __('store_catalog.paid') }}</td>
                                         <td><bdi>{{ number_format((float) $storeOrder->total_amount, 2) }} {{ $storeOrder->currency }}</bdi></td>
                                         <td>
@@ -57,6 +52,16 @@
                                                 @endforeach
                                             </ul>
                                         </td>
+                                        @if ($canStartFulfillment)
+                                            <td>
+                                                @if (($storeOrder->fulfillment_status ?? null) === 'new')
+                                                    <form method="POST" action="{{ route('orders.my-requests.start', [$order, $storeOrder->id]) }}">
+                                                        @csrf
+                                                        <button type="submit" class="btn btn-sm btn-primary text-nowrap">{{ __('store_catalog.start_fulfillment') }}</button>
+                                                    </form>
+                                                @endif
+                                            </td>
+                                        @endif
                                     </tr>
                                 @endforeach
                             </tbody>

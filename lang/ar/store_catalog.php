@@ -14,6 +14,8 @@ return [
     'request_number' => 'رقم الطلب',
     'request_date' => 'تاريخ ووقت الطلب',
     'request_status' => 'حالة الطلب',
+    'fulfillment_status' => 'حالة التنفيذ',
+    'fulfillment_awaiting' => 'بانتظار التنفيذ',
     'payment_status' => 'حالة الدفع',
     'request_total' => 'الإجمالي',
     'request_items' => 'الأصناف',

@@ -3,10 +3,14 @@
 namespace Tests\Feature;
 
 use App\Events\StoreFulfillmentsChanged;
+use App\Http\Controllers\Dashboard\ReservationStoreOrdersController;
+use App\Models\Order;
+use App\Models\User;
 use App\Services\ReservationStoreOrders;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\SvgWriter;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -126,7 +130,21 @@ class ReservationStoreOrdersTest extends TestCase
         $this->assertSame(['latest_id' => 3, 'unread_count' => 1], $requests->newFulfillmentIndicator(42));
         $this->assertFalse($requests->startFulfillment(41, 4));
         $this->assertFalse($requests->startFulfillment(41, 7));
-        $this->assertTrue($requests->startFulfillment(41, 2));
+
+        require_once database_path('migrations/2022_07_01_210154_create_permission_tables.php');
+        (new \CreatePermissionTables)->up();
+        $superAdmin = (new User)->forceFill(['id' => 1, 'user_type' => 1, 'is_active' => 1]);
+        $this->actingAs($superAdmin);
+        $request = Request::create('/orders/41/my-requests');
+        $request->setUserResolver(fn () => $superAdmin);
+        $reservation = (new Order)->forceFill(['id' => 41]);
+        $controller = app(ReservationStoreOrdersController::class);
+
+        $view = $controller($request, $reservation, $requests)->getData();
+        $this->assertTrue($view['canStartFulfillment']);
+        $this->assertSame('new', $view['requests']->items()[0]->fulfillment_status);
+        $this->assertSame(route('orders.my-requests', $reservation),
+            $controller->start($request, $reservation, 2, $requests)->getTargetUrl());
         $this->assertTrue($requests->startFulfillment(41, 2));
         $this->assertSame('in_progress', $requests->forReservation(41)->items()[0]->fulfillment_status);
         $this->assertSame(['latest_id' => 1, 'unread_count' => 1], $requests->newFulfillmentIndicator(41));
