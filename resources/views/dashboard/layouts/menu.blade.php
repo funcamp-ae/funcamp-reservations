@@ -53,12 +53,6 @@
             </div>
         @endcan
     @endcan
-        <div class="menu-item">
-            <a class="menu-link py-3 {{ request()->routeIs('store-fulfillment.*') ? 'active' : '' }}" href="{{ route('store-fulfillment.index') }}">
-                <span class="menu-icon"><i class="fa fa-tasks" aria-hidden="true"></i></span>
-                <span class="menu-title">@lang('store_catalog.fulfillment')</span>
-            </a>
-        </div>
     @can('roles.index')
 
     <!--begin::Menu item-->

@@ -64,7 +64,7 @@ final class StoreFulfillmentSettingsController extends Controller
 
     private function eligibleRecipients()
     {
-        return User::query()->role(['admin', 'employee'])
+        return User::query()
             ->where('is_active', true)
             ->whereNotNull('phone')
             ->where('phone', '<>', '');
