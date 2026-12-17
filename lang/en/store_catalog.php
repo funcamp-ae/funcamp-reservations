@@ -15,6 +15,8 @@ return [
     'invalid_notification_recipient' => 'Choose only active store employees or administrators with a phone number.',
     'new' => 'New',
     'in_progress' => 'In progress',
+    'in_transit' => 'On the way',
+    'delivered' => 'Delivered',
     'start_fulfillment' => 'Start fulfillment',
     'no_fulfillments' => 'There are no store orders to fulfill.',
     'request_number' => 'Order number',

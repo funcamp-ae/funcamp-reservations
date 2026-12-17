@@ -15,6 +15,8 @@ return [
     'invalid_notification_recipient' => 'اختر فقط موظفي المتجر النشطين أو المديرين الذين لديهم رقم هاتف.',
     'new' => 'جديد',
     'in_progress' => 'قيد التنفيذ',
+    'in_transit' => 'في الطريق',
+    'delivered' => 'تم التسليم',
     'start_fulfillment' => 'بدء التنفيذ',
     'no_fulfillments' => 'لا توجد طلبات متجر للتنفيذ.',
     'request_number' => 'رقم الطلب',

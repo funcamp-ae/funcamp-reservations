@@ -25,15 +25,7 @@
 
     <div class="card">
         <div class="card-header flex-wrap align-items-center gap-3 py-4">
-            <nav class="nav nav-pills" aria-label="{{ __('store_catalog.title') }}">
-                @foreach (['products', 'services'] as $section)
-                    <a class="nav-link {{ $type === $section ? 'active' : '' }}"
-                        href="{{ route('funcamp-catalog.index', ['type' => $section]) }}"
-                        @if ($type === $section) aria-current="page" @endif>
-                        {{ __('store_catalog.'.$section) }}
-                    </a>
-                @endforeach
-            </nav>
+            @include('dashboard.funcamp-store.tabs', ['activeTab' => $type])
             @can('store.manage')
                 <a class="btn btn-light-success" href="{{ route('store-fulfillment.settings') }}">
                     <i class="fa fa-whatsapp" aria-hidden="true"></i>

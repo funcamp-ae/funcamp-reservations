@@ -137,6 +137,11 @@ Route::prefix('funcamp-store/catalog')
     ->middleware(['auth', 'admin', 'admin-lang', 'can:store.show'])
     ->name('funcamp-catalog.')
     ->group(function () {
+        Route::get('/requests', [\App\Http\Controllers\Dashboard\StoreRequestsController::class, 'index'])
+            ->name('requests');
+        Route::post('/requests/{id}/status', [\App\Http\Controllers\Dashboard\StoreRequestsController::class, 'advance'])
+            ->whereNumber('id')->middleware('can:store.manage')->name('requests.advance');
+
         Route::get('/{type?}', [\App\Http\Controllers\Dashboard\StoreCatalogController::class, 'index'])
             ->whereIn('type', ['products', 'services'])->name('index');
 
