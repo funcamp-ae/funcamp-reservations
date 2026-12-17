@@ -2,7 +2,7 @@
 
 return [
     'title' => 'FunCamp Store',
-    'open_reservation_store' => 'Open reservation store',
+    'open_camp_store' => 'Open :camp store',
     'my_requests' => 'My Requests',
     'notification_title' => 'FunCamp Store',
     'notification_body' => 'A new store order is ready for fulfillment.',

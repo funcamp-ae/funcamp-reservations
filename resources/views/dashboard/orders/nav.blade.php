@@ -154,9 +154,14 @@
 </div>
 @if (isset($order) && request()->routeIs('orders.edit', 'orders.my-requests'))
     @canany(['view', 'update'], $order)
-        <div class="col-auto">
-            <x-store-reservation-qr :reservation-id="$order->id" />
-        </div>
+        @php($camps = $order->services->unique('id'))
+        @if ($camps->isNotEmpty())
+            <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
+                @foreach ($camps as $camp)
+                    <x-store-camp-qr :camp-id="$camp->id" :camp-name="$camp->name" />
+                @endforeach
+            </div>
+        @endif
     @endcanany
 @endif
 </div>

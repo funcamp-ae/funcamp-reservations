@@ -5,15 +5,16 @@ namespace Tests\Feature;
 use App\Events\StoreFulfillmentsChanged;
 use App\Http\Controllers\Dashboard\ReservationStoreOrdersController;
 use App\Models\Order;
+use App\Models\Service;
 use App\Models\User;
 use App\Services\ReservationStoreOrders;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\SvgWriter;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -50,17 +51,35 @@ class ReservationStoreOrdersTest extends TestCase
         $this->assertContains('can:customer.myrequests.show', $indicator->gatherMiddleware());
     }
 
-    public function test_reservation_qr_encodes_the_same_store_url_as_the_link(): void
+    public function test_each_camp_qr_encodes_its_own_store_url(): void
     {
         config(['services.funcamp_store.web_origin' => 'https://store.funcamp.ae/']);
-        $url = 'https://store.funcamp.ae/reservation/383';
-        $qr = QrCode::create($url)->setSize(128)->setMargin(16);
-        $image = (new SvgWriter())->write($qr)->getDataUri();
+        $order = (new Order)->forceFill(['id' => 383]);
+        $goldCamp = (new Service)->forceFill(['id' => 4, 'name' => 'Gold Camp']);
+        $silverCamp = (new Service)->forceFill(['id' => 9, 'name' => 'Silver Camp']);
+        $order->setRelation('services', collect([$goldCamp, $goldCamp, $silverCamp]));
+        request()->setRouteResolver(fn () => app('router')->getRoutes()->getByName('orders.edit'));
+        Gate::shouldReceive('check')->andReturn(false);
+        Gate::shouldReceive('any')->with(['view', 'update'], $order)->andReturn(true, true, false);
 
-        $html = Blade::render('<x-store-reservation-qr :reservation-id="383" />');
+        $html = view('dashboard.orders.nav', ['order' => $order])->render();
 
-        $this->assertStringContainsString('href="'.$url.'"', $html);
-        $this->assertStringContainsString('src="'.$image.'"', $html);
+        foreach ([4 => 'Gold Camp', 9 => 'Silver Camp'] as $id => $campName) {
+            $url = 'https://store.funcamp.ae/service/'.$id;
+            $qr = QrCode::create($url)->setSize(128)->setMargin(16);
+            $image = (new SvgWriter())->write($qr)->getDataUri();
+
+            $this->assertStringContainsString('href="'.$url.'"', $html);
+            $this->assertSame(1, substr_count($html, 'href="'.$url.'"'));
+            $this->assertStringContainsString('src="'.$image.'"', $html);
+            $this->assertStringContainsString($campName, $html);
+        }
+
+        $order->setRelation('services', collect());
+        $this->assertStringNotContainsString('https://store.funcamp.ae/service/', view('dashboard.orders.nav', ['order' => $order])->render());
+
+        $order->setRelation('services', collect([$goldCamp]));
+        $this->assertStringNotContainsString('https://store.funcamp.ae/service/', view('dashboard.orders.nav', ['order' => $order])->render());
     }
 
     public function test_it_lists_only_paid_and_confirmed_free_orders_for_the_reservation(): void

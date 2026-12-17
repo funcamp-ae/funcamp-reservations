@@ -2,7 +2,7 @@
 
 return [
     'title' => 'متجر فن كامب',
-    'open_reservation_store' => 'فتح متجر الحجز',
+    'open_camp_store' => 'فتح متجر :camp',
     'my_requests' => 'طلباتي',
     'notification_title' => 'متجر فن كامب',
     'notification_body' => 'وصل طلب متجر جديد جاهز للتنفيذ.',
