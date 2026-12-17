@@ -53,6 +53,14 @@
                 <span class="menu-title">@lang('store_catalog.fulfillment')</span>
             </a>
         </div>
+        @can('store.manage')
+            <div class="menu-item">
+                <a class="menu-link py-3 {{ request()->routeIs('store-fulfillment.settings*') ? 'active' : '' }}" href="{{ route('store-fulfillment.settings') }}">
+                    <span class="menu-icon"><i class="fa fa-whatsapp" aria-hidden="true"></i></span>
+                    <span class="menu-title">@lang('store_catalog.notification_settings')</span>
+                </a>
+            </div>
+        @endcan
     @endhasanyrole
 
     @can('roles.index')

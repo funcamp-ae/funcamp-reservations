@@ -124,6 +124,13 @@ Route::prefix('funcamp-store/fulfillment')->middleware(['auth', 'admin-lang', 'r
     ->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/{id}/start', 'start')->whereNumber('id')->name('start');
+
+        Route::middleware('can:store.manage')->group(function () {
+            Route::get('/settings', [\App\Http\Controllers\Dashboard\StoreFulfillmentSettingsController::class, 'edit'])
+                ->name('settings');
+            Route::put('/settings', [\App\Http\Controllers\Dashboard\StoreFulfillmentSettingsController::class, 'update'])
+                ->name('settings.update');
+        });
     });
 Route::prefix('funcamp-store/catalog')
     ->middleware(['auth', 'admin', 'admin-lang', 'can:store.show'])

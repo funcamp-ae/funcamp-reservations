@@ -8,6 +8,13 @@ use Illuminate\Support\Facades\Schema;
 
 final class PublishStoreFulfillments
 {
+    private StoreFulfillmentWhatsAppNotifier $whatsAppNotifier;
+
+    public function __construct(StoreFulfillmentWhatsAppNotifier $whatsAppNotifier)
+    {
+        $this->whatsAppNotifier = $whatsAppNotifier;
+    }
+
     public function run(): void
     {
         if (! Schema::hasColumn('store_fulfillments', 'first_alert_queued_at')) {
@@ -21,6 +28,7 @@ final class PublishStoreFulfillments
         }
 
         event(new StoreFulfillmentsChanged());
+        $this->whatsAppNotifier->notify($ids->all());
 
         $pending->whereIn('id', $ids)->update(['first_alert_queued_at' => now('UTC')]);
     }
