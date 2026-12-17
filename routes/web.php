@@ -111,11 +111,18 @@ Route::get('orders/{order}/my-requests', \App\Http\Controllers\Dashboard\Reserva
     ->whereNumber('order')
     ->middleware(['auth', 'admin', 'admin-lang', 'can:customer.myrequests.show'])
     ->name('orders.my-requests');
+Route::get('orders/{order}/my-requests/indicator', [\App\Http\Controllers\Dashboard\ReservationStoreOrdersController::class, 'indicator'])
+    ->whereNumber('order')
+    ->middleware(['auth', 'admin', 'admin-lang', 'can:customer.myrequests.show'])
+    ->name('orders.my-requests.indicator');
+Route::post('orders/{order}/my-requests/{storeOrderId}/start', [\App\Http\Controllers\Dashboard\ReservationStoreOrdersController::class, 'start'])
+    ->whereNumber(['order', 'storeOrderId'])
+    ->middleware(['auth', 'admin', 'admin-lang', 'can:customer.myrequests.show'])
+    ->name('orders.my-requests.start');
 Route::prefix('funcamp-store/fulfillment')->middleware(['auth', 'admin-lang', 'role:employee|admin'])
     ->name('store-fulfillment.')->controller(\App\Http\Controllers\Dashboard\StoreFulfillmentController::class)
     ->group(function () {
         Route::get('/', 'index')->name('index');
-        Route::post('/settings', 'settings')->middleware('role:admin')->name('settings');
         Route::post('/{id}/start', 'start')->whereNumber('id')->name('start');
     });
 Route::prefix('funcamp-store/catalog')

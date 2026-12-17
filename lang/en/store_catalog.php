@@ -8,8 +8,6 @@ return [
     'new' => 'New',
     'in_progress' => 'In progress',
     'start_fulfillment' => 'Start fulfillment',
-    'escalation_minutes' => 'New order escalation delay in minutes',
-    'saved_settings' => 'Escalation delay saved.',
     'no_fulfillments' => 'There are no store orders to fulfill.',
     'request_number' => 'Order number',
     'request_date' => 'Order date and time',

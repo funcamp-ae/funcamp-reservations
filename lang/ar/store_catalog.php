@@ -8,8 +8,6 @@ return [
     'new' => 'جديد',
     'in_progress' => 'قيد التنفيذ',
     'start_fulfillment' => 'بدء التنفيذ',
-    'escalation_minutes' => 'مهلة تصعيد الطلب الجديد بالدقائق',
-    'saved_settings' => 'تم حفظ مهلة التصعيد.',
     'no_fulfillments' => 'لا توجد طلبات متجر للتنفيذ.',
     'request_number' => 'رقم الطلب',
     'request_date' => 'تاريخ ووقت الطلب',

@@ -1003,57 +1003,7 @@ a.btn-primary{
 	<!--end::Bootstrap-->
 
     @auth
-        @hasanyrole('employee|admin')
-            <script>
-                $(document).ready(function () {
-                    if (!window.Echo) return;
-
-                    let audio;
-                    function enableStoreOrderSound() {
-                        const Audio = window.AudioContext || window.webkitAudioContext;
-                        if (!Audio) return;
-                        audio ??= new Audio();
-                        if (audio.state === 'suspended') audio.resume().catch(() => {});
-                    }
-                    document.addEventListener('pointerdown', enableStoreOrderSound, { once: true });
-                    document.addEventListener('keydown', enableStoreOrderSound, { once: true });
-
-                    window.Echo.private('user.' + @json(auth()->id()))
-                        .listen('.store-fulfillment.new', ({ orderId }) => {
-                            if (audio?.state === 'running') {
-                                const sound = audio.createOscillator();
-                                const volume = audio.createGain();
-                                volume.gain.value = 0.08;
-                                sound.connect(volume);
-                                volume.connect(audio.destination);
-                                sound.start();
-                                sound.stop(audio.currentTime + 0.15);
-                            }
-                            if (!Swal.isVisible()) {
-                                Swal.fire({
-                                    toast: true,
-                                    position: 'top-end',
-                                    icon: 'info',
-                                    titleText: {{ Illuminate\Support\Js::from(__('dashboard.store_fulfillment_new')) }} + ' #' + orderId,
-                                    timer: 6000,
-                                    showConfirmButton: false,
-                                });
-                            }
-                        })
-                        .listen('.store-fulfillment.escalation', ({ orderId }) => {
-                            if (Swal.isVisible()) return;
-                            Swal.fire({
-                                toast: true,
-                                position: 'top-end',
-                                icon: 'warning',
-                                titleText: {{ Illuminate\Support\Js::from(__('dashboard.store_fulfillment_escalation')) }} + ' #' + orderId,
-                                timer: 6000,
-                                showConfirmButton: false,
-                            });
-                        });
-                });
-            </script>
-        @endhasanyrole
+        <script defer src="{{ asset('js/store-fulfillment-indicator.js') }}"></script>
     @endauth
 
 	<!--begin::Chat Configuration-->

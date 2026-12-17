@@ -9,27 +9,6 @@
                 <h1 class="card-title" id="store-fulfillment-title">{{ __('store_catalog.fulfillment') }}</h1>
             </div>
             <div class="card-body">
-                @if (session('success'))
-                    <p class="alert alert-success" role="status">{{ session('success') }}</p>
-                @endif
-
-                @role('admin')
-                    @if ($settingsReady)
-                        <form method="POST" action="{{ route('store-fulfillment.settings') }}" class="mb-5">
-                            @csrf
-                            <label class="form-label" for="escalation-minutes">{{ __('store_catalog.escalation_minutes') }}</label>
-                            <div class="d-flex gap-2 align-items-start">
-                                <input type="number" min="1" step="1" required class="form-control w-auto"
-                                    id="escalation-minutes" name="escalation_minutes" value="{{ old('escalation_minutes', $escalationMinutes) }}">
-                                <button type="submit" class="btn btn-primary">{{ __('store_catalog.save') }}</button>
-                            </div>
-                            @error('escalation_minutes')
-                                <p class="text-danger mb-0" role="alert">{{ $message }}</p>
-                            @enderror
-                        </form>
-                    @endif
-                @endrole
-
                 @if ($tasks === null)
                     <p class="alert alert-warning mb-0">{{ __('store_catalog.schema_pending') }}</p>
                 @elseif ($tasks->isEmpty())

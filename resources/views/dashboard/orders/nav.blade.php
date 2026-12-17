@@ -14,9 +14,13 @@
         @canany(['view', 'update'], $order)
             <li class="nav-item">
                 <a href="{{ route('orders.my-requests', $order) }}"
+                    data-fulfillment-indicator="{{ route('orders.my-requests.indicator', $order) }}"
+                    data-fulfillment-seen-key="store-fulfillment:{{ auth()->id() }}:{{ $order->getKey() }}"
+                    @isset($viewedFulfillmentId) data-viewed-fulfillment="{{ $viewedFulfillmentId }}" @endisset
                     class="nav-link text-active-primary pb-4 {{ isActiveRoute('orders.my-requests') }}"
                     @if (request()->routeIs('orders.my-requests')) aria-current="page" @endif>
                     {{ __('store_catalog.my_requests') }}
+                    <span class="badge badge-primary ms-1" data-fulfillment-badge aria-live="polite" hidden>{{ __('store_catalog.new') }}</span>
                 </a>
             </li>
         @endcanany

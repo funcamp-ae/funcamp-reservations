@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Events\StoreFulfillmentsChanged;
 use App\Services\ReservationStoreOrders;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\SvgWriter;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -34,6 +36,14 @@ class ReservationStoreOrdersTest extends TestCase
         $this->assertContains('auth', $route->gatherMiddleware());
         $this->assertContains('admin', $route->gatherMiddleware());
         $this->assertContains('can:customer.myrequests.show', $route->gatherMiddleware());
+
+        $start = app('router')->getRoutes()->getByName('orders.my-requests.start');
+        $this->assertSame(['POST'], $start->methods());
+        $this->assertContains('can:customer.myrequests.show', $start->gatherMiddleware());
+
+        $indicator = app('router')->getRoutes()->getByName('orders.my-requests.indicator');
+        $this->assertContains('auth', $indicator->gatherMiddleware());
+        $this->assertContains('can:customer.myrequests.show', $indicator->gatherMiddleware());
     }
 
     public function test_reservation_qr_encodes_the_same_store_url_as_the_link(): void
@@ -98,5 +108,53 @@ class ReservationStoreOrdersTest extends TestCase
         $this->assertSame([2, 1], $orders->getCollection()->pluck('id')->all());
         $this->assertSame(['Cleaning'], $orders->items()[0]->lines->pluck('item_name_snapshot')->all());
         $this->assertSame([2], $orders->items()[1]->lines->pluck('quantity')->all());
+
+        Schema::create('store_fulfillments', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('store_order_id')->unique();
+            $table->string('status');
+            $table->timestamps();
+        });
+        foreach ([1, 2, 4, 7] as $storeOrderId) {
+            DB::table('store_fulfillments')->insert(['store_order_id' => $storeOrderId, 'status' => 'new']);
+        }
+
+        $requests = app(ReservationStoreOrders::class);
+        $this->assertSame(2, $requests->latestNewFulfillmentId(41));
+        $this->assertSame(3, $requests->latestNewFulfillmentId(42));
+        $this->assertFalse($requests->startFulfillment(41, 4));
+        $this->assertFalse($requests->startFulfillment(41, 7));
+        $this->assertTrue($requests->startFulfillment(41, 2));
+        $this->assertTrue($requests->startFulfillment(41, 2));
+        $this->assertSame('in_progress', $requests->forReservation(41)->items()[0]->fulfillment_status);
+        $this->assertSame(1, $requests->latestNewFulfillmentId(41));
+        $this->assertDatabaseHas('store_fulfillments', ['store_order_id' => 4, 'status' => 'new']);
+        $this->assertDatabaseHas('store_fulfillments', ['store_order_id' => 7, 'status' => 'new']);
+    }
+
+    public function test_scheduler_command_broadcasts_one_public_signal_for_new_fulfillments(): void
+    {
+        Schema::create('store_fulfillments', function (Blueprint $table): void {
+            $table->id();
+            $table->string('status');
+            $table->dateTime('first_alert_queued_at')->nullable();
+        });
+        DB::table('store_fulfillments')->insert([
+            ['id' => 1, 'status' => 'new'],
+            ['id' => 2, 'status' => 'new'],
+            ['id' => 3, 'status' => 'in_progress'],
+        ]);
+        Event::fake([StoreFulfillmentsChanged::class]);
+
+        $this->artisan('store:broadcast-fulfillments')->assertSuccessful();
+        $this->artisan('store:broadcast-fulfillments')->assertSuccessful();
+
+        Event::assertDispatchedTimes(StoreFulfillmentsChanged::class, 1);
+        Event::assertDispatched(StoreFulfillmentsChanged::class, fn ($event) =>
+            $event->broadcastOn()->name === 'store-fulfillments'
+            && $event->broadcastWith() === []
+            && $event->broadcastConnections() === ['pusher']);
+        $this->assertSame(2, DB::table('store_fulfillments')->whereNotNull('first_alert_queued_at')->count());
+        $this->assertDatabaseHas('store_fulfillments', ['id' => 3, 'first_alert_queued_at' => null]);
     }
 }

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
-use App\Services\StoreFulfillmentAlerts;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,8 +30,6 @@ final class StoreFulfillmentController extends Controller
         return view('dashboard.funcamp-store.fulfillment', [
             'tasks' => $tasks,
             'lines' => $lines,
-            'settingsReady' => Schema::hasTable('store_fulfillment_settings'),
-            'escalationMinutes' => StoreFulfillmentAlerts::escalationMinutes(),
         ]);
     }
 
@@ -47,19 +44,5 @@ final class StoreFulfillmentController extends Controller
         abort_if($updated === 0 && ! $task->exists(), 404);
 
         return redirect()->route('store-fulfillment.index');
-    }
-
-    public function settings(Request $request): RedirectResponse
-    {
-        abort_unless($request->user()->isActive(), 403);
-        abort_unless(Schema::hasTable('store_fulfillment_settings'), 503);
-        $values = $request->validate(['escalation_minutes' => ['required', 'integer', 'min:1', 'max:525600000']]);
-        DB::table('store_fulfillment_settings')->upsert(
-            [['id' => 1, 'escalation_minutes' => $values['escalation_minutes']]],
-            ['id'],
-            ['escalation_minutes'],
-        );
-
-        return redirect()->route('store-fulfillment.index')->with('success', __('store_catalog.saved_settings'));
     }
 }

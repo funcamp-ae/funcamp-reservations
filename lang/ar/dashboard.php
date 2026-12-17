@@ -3,8 +3,6 @@
 return [
     'store_fulfillment_new' => 'طلب متجر جديد',
     'store_fulfillment_order' => 'طلب متجر فن كامب :title جاهز للتنفيذ.',
-    'store_fulfillment_escalation' => 'طلب متجر متأخر',
-    'store_fulfillment_escalation_text' => 'طلب متجر فن كامب :title ما زال جديدًا ويحتاج متابعة.',
     // Chat translations
     'chat' => 'الدردشة',
     'chats' => 'الدردشات',

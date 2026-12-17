@@ -1,6 +1,6 @@
 <?php
 
-use App\Services\StoreFulfillmentAlerts;
+use App\Services\PublishStoreFulfillments;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 
@@ -19,6 +19,6 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Artisan::command('store:notify-fulfillment', function (StoreFulfillmentAlerts $alerts): void {
-    $alerts->run();
-})->purpose('Notify employees when a store order enters fulfillment');
+Artisan::command('store:broadcast-fulfillments', function (PublishStoreFulfillments $fulfillments): void {
+    $fulfillments->run();
+})->purpose('Broadcast that new store fulfillments are available');
