@@ -37,7 +37,7 @@ class StoreCatalogController extends Controller
 
         return [
             'items' => $page->getCollection()->map(fn (object $item): array => [
-                'name' => app()->getLocale() === 'ar' ? ($item->name_ar ?: $item->name) : $item->name,
+                'name' => app()->getLocale() === 'ar' ? ($item->name_ar ?: $item->name) : ($item->name_en ?: $item->name),
                 'unit_price' => $item->unit_price,
                 'available_quantity' => $item->available_quantity ?? null,
                 'active' => (bool) $item->active,
@@ -118,8 +118,8 @@ class StoreCatalogController extends Controller
 
     private function schemaReady(): bool
     {
-        return Schema::hasColumns('store_products', ['name_ar', 'image_url'])
-            && Schema::hasColumns('store_services', ['name_ar', 'image_url'])
+        return Schema::hasColumns('store_products', ['name_ar', 'name_en', 'image_url'])
+            && Schema::hasColumns('store_services', ['name_ar', 'name_en', 'image_url'])
             && Schema::hasTable('store_product_stock');
     }
 }

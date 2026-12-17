@@ -41,9 +41,20 @@ class StoreCatalogAdmin
             throw ValidationException::withMessages(['unit_price' => __('store_catalog.price_required')]);
         }
 
+        $englishName = $input['name'] ?? null;
+        $arabicName = $input['name_ar'] ?? null;
+        if ($englishName === null && $source !== null) {
+            if (preg_match('/\p{Arabic}/u', $name)) {
+                $arabicName ??= $name;
+            } else {
+                $englishName = $name;
+            }
+        }
+
         $attributes = [
             'name' => $name,
-            'name_ar' => $input['name_ar'] ?? null,
+            'name_en' => $englishName,
+            'name_ar' => $arabicName,
             'unit_price' => $price,
             'currency' => 'AED',
             'active' => (bool) $input['active'],

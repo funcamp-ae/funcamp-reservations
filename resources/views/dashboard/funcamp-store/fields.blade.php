@@ -17,8 +17,8 @@
         </div>
     @endif
     <div class="mb-4">
-        <label for="name" class="form-label">{{ __('store_catalog.name') }}</label>
-        <input id="name" name="name" class="form-control" maxlength="255" value="{{ old('name', $item->name ?? '') }}" @if (!$copyStock) required @endif>
+        <label for="name" class="form-label">{{ __('store_catalog.name_en') }}</label>
+        <input id="name" name="name" class="form-control" dir="ltr" maxlength="255" value="{{ old('name', $item->name_en ?? '') }}" @if (!$copyStock) required @endif>
     </div>
     <div class="mb-4">
         <label for="name_ar" class="form-label">{{ __('store_catalog.name_ar') }}</label>

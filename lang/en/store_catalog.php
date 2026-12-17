@@ -36,6 +36,7 @@ return [
     'choose_stock' => 'Select a stock item',
     'copy_help' => 'Leave the name or price blank to copy the stock name or selling price. The image is reused unless you upload one. Set the store quantity separately.',
     'name' => 'Display name',
+    'name_en' => 'English name',
     'name_ar' => 'Arabic name',
     'unit_price' => 'Unit price',
     'stock' => 'Available stock',
@@ -60,6 +61,6 @@ return [
     'retry' => 'Try again',
     'stock_range' => 'This adjustment would put store stock outside the allowed range.',
     'price_required' => 'Enter a valid store price. Products require a price greater than zero.',
-    'name_required' => 'Enter a display name.',
+    'name_required' => 'Enter the English name.',
     'image_failed' => 'The image could not be saved.',
 ];
