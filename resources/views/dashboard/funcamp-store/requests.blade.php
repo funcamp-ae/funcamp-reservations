@@ -3,7 +3,7 @@
 @section('pageTitle', __('store_requests.title'))
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/store-requests.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/store-requests.css') }}?v=2">
 @endpush
 
 @section('content')
