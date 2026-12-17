@@ -3,22 +3,20 @@
     --orders-brand-dark: var(--dark-brown, #644220);
     --orders-border: #e9dfd4;
     color: #30251e;
-    background: #f9f5ef;
     border: 1px solid var(--orders-border);
     border-radius: 14px;
     padding: clamp(12px, 2vw, 24px);
 }
 
 .store-requests-nav {
-    background: var(--orders-brand);
     border-radius: 10px;
     padding: 5px 12px;
     margin-block-end: 18px;
 }
 
-.store-requests-nav .nav-link { color: #fff !important; }
-.store-requests-nav .nav-link:hover { background: var(--orders-brand-dark); }
-.store-requests-nav .nav-link.active { background: #f9e8d2; color: var(--orders-brand-dark) !important; }
+.store-requests-nav .nav-link { color: var(--orders-brand-dark) !important; }
+.store-requests-nav .nav-link:hover { background: #f4e5d4; }
+.store-requests-nav .nav-link.active { background: #f9e8d2; }
 
 .store-requests-heading,
 .store-requests-title,
