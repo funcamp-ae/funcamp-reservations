@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Models\Stock;
 use App\Services\StoreCatalogAdmin;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,6 @@ class StoreCatalogController extends Controller
 
         $items = $ready
             ? $catalog->items($type)
-                ->orderBy(($type === 'products' ? 'store_products' : 'store_services').'.id', 'desc')
                 ->simplePaginate(25, ['*'], $type.'_page')
                 ->appends($request->except($type.'_page'))
             : collect();
@@ -42,7 +42,7 @@ class StoreCatalogController extends Controller
 
     private function catalogPage(Request $request, StoreCatalogAdmin $catalog, string $type): array
     {
-        $page = $catalog->items($type)->orderBy('id', 'desc')->simplePaginate(25, ['*'], $type.'_page');
+        $page = $catalog->items($type)->simplePaginate(25, ['*'], $type.'_page');
         $manage = $request->user()?->can('store.manage');
 
         return [
@@ -131,6 +131,24 @@ class StoreCatalogController extends Controller
         return $this->catalogResponse($request, $type, __('store_catalog.deleted'));
     }
 
+    public function move(Request $request, StoreCatalogAdmin $catalog, string $type, int $id): RedirectResponse
+    {
+        abort_unless($this->schemaReady(), 503);
+        $pageKey = $type.'_page';
+        $input = $request->validate(['direction' => ['required', Rule::in(['up', 'down'])], $pageKey => ['sometimes', 'integer', 'min:1']]);
+        $response = redirect()->route('funcamp-catalog.index', ['type' => $type, $pageKey => $input[$pageKey] ?? 1]);
+
+        try {
+            if ($catalog->move($type, $id, $input['direction'])) {
+                $response->with('success', __('store_catalog.order_updated'));
+            }
+        } catch (LockTimeoutException) {
+            $response->with('error', __('store_catalog.order_busy'));
+        }
+
+        return $response;
+    }
+
     private function catalogResponse(Request $request, string $type, string $message): JsonResponse|RedirectResponse
     {
         $url = route('funcamp-catalog.index', ['type' => $type]);
@@ -144,7 +162,7 @@ class StoreCatalogController extends Controller
 
     private function schemaReady(): bool
     {
-        $columns = ['name_ar', 'name_en', 'image_url', 'deleted_at', 'description', 'description_ar', 'description_en'];
+        $columns = ['name_ar', 'name_en', 'image_url', 'deleted_at', 'description', 'description_ar', 'description_en', 'record_order_id'];
 
         return Schema::hasColumns('store_products', $columns)
             && Schema::hasColumns('store_services', $columns)

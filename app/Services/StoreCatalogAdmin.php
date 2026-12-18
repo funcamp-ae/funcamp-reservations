@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Stock;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -22,7 +23,33 @@ class StoreCatalogAdmin
                 ->addSelect('stock.available_quantity');
         }
 
-        return $items;
+        return $items->orderByRaw("COALESCE({$table}.record_order_id, {$table}.id)");
+    }
+
+    public function move(string $type, int $id, string $direction): bool
+    {
+        $table = $this->table($type);
+
+        return Cache::lock("store-catalog-order:{$type}", 10)->block(5, function () use ($table, $id, $direction): bool {
+            $items = DB::table($table)->whereNull('deleted_at');
+            $item = (clone $items)->find($id);
+            abort_if($item === null, 404);
+
+            $position = $item->record_order_id ?? $item->id;
+            $up = $direction === 'up';
+            $neighbor = $items->whereRaw('COALESCE(record_order_id, id) '.($up ? '<' : '>').' ?', [$position])
+                ->orderByRaw('COALESCE(record_order_id, id) '.($up ? 'DESC' : 'ASC'))->first();
+            if ($neighbor === null) {
+                return false;
+            }
+
+            DB::update(
+                "UPDATE {$table} SET record_order_id = CASE WHEN id = ? THEN ? ELSE ? END WHERE id IN (?, ?)",
+                [$id, $neighbor->record_order_id ?? $neighbor->id, $position, $id, $neighbor->id],
+            );
+
+            return true;
+        });
     }
 
     public function save(string $type, ?int $id, array $input, ?UploadedFile $upload): void
@@ -79,6 +106,7 @@ class StoreCatalogAdmin
             DB::transaction(function () use ($id, $table, $type, $attributes, $input): void {
                 if ($id === null) {
                     $id = DB::table($table)->insertGetId($attributes + ['created_at' => now()]);
+                    DB::table($table)->where('id', $id)->whereNull('record_order_id')->update(['record_order_id' => $id]);
                 } else {
                     $item = DB::table($table)->where('id', $id)->whereNull('deleted_at')->lockForUpdate()->first();
                     abort_if($item === null, 404);

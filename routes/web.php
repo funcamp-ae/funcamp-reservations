@@ -162,6 +162,8 @@ Route::prefix('funcamp-store/catalog')
                 ->whereIn('type', ['products', 'services'])->whereNumber('id')->name('update');
             Route::delete('/{type}/{id}', [\App\Http\Controllers\Dashboard\StoreCatalogController::class, 'destroy'])
                 ->whereIn('type', ['products', 'services'])->whereNumber('id')->name('destroy');
+            Route::patch('/{type}/{id}/order', [\App\Http\Controllers\Dashboard\StoreCatalogController::class, 'move'])
+                ->whereIn('type', ['products', 'services'])->whereNumber('id')->name('move');
         });
     });
 

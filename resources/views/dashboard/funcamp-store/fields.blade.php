@@ -40,7 +40,7 @@
     <div class="mb-4">
         <label for="{{ $fieldPrefix }}-unit_price" class="form-label">{{ __('store_catalog.unit_price') }} (AED)</label>
         <input id="{{ $fieldPrefix }}-unit_price" name="unit_price" class="form-control" type="number" step="0.01" min="{{ $type === 'services' ? '0' : '0.01' }}"
-            value="{{ $restoreOldInput ? old('unit_price', isset($item) ? (string) $item->unit_price : ($type === 'services' ? '0.00' : '')) : (isset($item) ? (string) $item->unit_price : ($type === 'services' ? '0.00' : '')) }}" @if (!$copyStock) required @endif>
+            value="{{ $restoreOldInput ? old('unit_price', isset($item) ? (string) $item->unit_price : ($type === 'services' ? '0.00' : '')) : (isset($item) ? (string) $item->unit_price : ($type === 'services' ? '0.00' : '')) }}" required>
         @if ($type === 'services') <p class="form-text">{{ __('store_catalog.free_help') }}</p> @endif
     </div>
     @if ($type === 'products')

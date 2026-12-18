@@ -51,6 +51,7 @@
                                 <th>{{ __('store_catalog.unit_price') }}</th>
                                 @if ($type === 'products') <th>{{ __('store_catalog.stock') }}</th> @endif
                                 <th>{{ __('store_catalog.active') }}</th>
+                                <th>{{ __('store_catalog.display_order') }}</th>
                                 @can('store.manage') <th></th> @endcan
                             </tr>
                         </thead>
@@ -66,6 +67,26 @@
                                     </td>
                                     @if ($type === 'products') <td>{{ $item->available_quantity ?? 0 }}</td> @endif
                                     <td>{{ $item->active ? __('store_catalog.enabled') : __('store_catalog.disabled') }}</td>
+                                    <td>
+                                        <span>{{ $item->record_order_id ?? $item->id }}</span>
+                                        @can('store.manage')
+                                            <form class="d-inline-flex gap-1" method="POST"
+                                                action="{{ route('funcamp-catalog.move', ['type' => $type, 'id' => $item->id, $type.'_page' => $items->currentPage()]) }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" name="direction" value="up" class="btn btn-sm btn-light btn-icon"
+                                                    aria-label="{{ __('store_catalog.move_up', ['name' => $itemName]) }}"
+                                                    @disabled($loop->first && $items->onFirstPage())>
+                                                    <i class="fas fa-arrow-up" aria-hidden="true"></i>
+                                                </button>
+                                                <button type="submit" name="direction" value="down" class="btn btn-sm btn-light btn-icon"
+                                                    aria-label="{{ __('store_catalog.move_down', ['name' => $itemName]) }}"
+                                                    @disabled($loop->last && !$items->hasMorePages())>
+                                                    <i class="fas fa-arrow-down" aria-hidden="true"></i>
+                                                </button>
+                                            </form>
+                                        @endcan
+                                    </td>
                                     @can('store.manage')
                                         <td class="text-end">
                                             <a class="btn btn-sm btn-light" href="#store-catalog-edit-modal-{{ $item->id }}"
@@ -85,7 +106,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ $type === 'products' ? 5 : 4 }}" class="text-center text-muted">
+                                    <td colspan="{{ ($type === 'products' ? 5 : 4) + (auth()->user()?->can('store.manage') ? 1 : 0) }}" class="text-center text-muted">
                                         {{ __('store_catalog.empty') }}
                                     </td>
                                 </tr>

@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'display_order' => 'Display order',
+    'move_up' => 'Move :name up',
+    'move_down' => 'Move :name down',
+    'order_updated' => 'Display order updated.',
+    'order_busy' => 'The display order is being updated. Try again.',
     'title' => 'FunCamp Store',
     'open_camp_store' => 'Open :camp store',
     'print_qr' => 'Print QR',

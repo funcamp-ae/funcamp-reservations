@@ -64,6 +64,7 @@ class StoreCatalogAdminTest extends TestCase
                 $table->text('description')->nullable();
                 $table->text('description_ar')->nullable();
                 $table->text('description_en')->nullable();
+                $table->unsignedBigInteger('record_order_id')->nullable();
                 $table->decimal('unit_price', 19, 4);
                 $table->char('currency', 3);
                 $table->boolean('active');
@@ -85,7 +86,7 @@ class StoreCatalogAdminTest extends TestCase
     public function test_catalog_routes_require_the_dashboard_store_permissions(): void
     {
         $routes = app('router')->getRoutes();
-        foreach (['index', 'create', 'edit', 'save', 'update', 'destroy'] as $name) {
+        foreach (['index', 'create', 'edit', 'save', 'update', 'destroy', 'move'] as $name) {
             $middleware = $routes->getByName('funcamp-catalog.'.$name)->gatherMiddleware();
 
             $this->assertContains('auth', $middleware);
@@ -233,9 +234,34 @@ class StoreCatalogAdminTest extends TestCase
         $this->getJson(route('funcamp-catalog.index', ['products_page' => 2]))
             ->assertOk()
             ->assertJsonPath('products.page', 2)
-            ->assertJsonPath('products.items.0.name', 'Product 1')
+            ->assertJsonPath('products.items.0.name', 'Product 26')
             ->assertJsonPath('products.has_more', false)
             ->assertJsonPath('services.page', 1);
+    }
+
+    public function test_catalog_arrows_swap_adjacent_positions_independently_for_products_and_services(): void
+    {
+        $this->withoutMiddleware();
+        $catalog = app(StoreCatalogAdmin::class);
+        foreach (['products', 'services'] as $type) {
+            foreach (['One', 'Two'] as $name) {
+                $catalog->save($type, null, ['name' => $name, 'unit_price' => '10.00', 'active' => true], null);
+            }
+        }
+
+        $up = route('funcamp-catalog.move', ['type' => 'products', 'id' => 2]);
+        $this->patch($up, ['direction' => 'up'])->assertRedirect()->assertSessionHas('success');
+        $this->getJson(route('funcamp-catalog.index'))->assertOk()
+            ->assertJsonPath('products.items.0.name', 'Two')->assertJsonPath('products.items.1.name', 'One')
+            ->assertJsonPath('services.items.0.name', 'One');
+        $this->patch($up, ['direction' => 'up'])->assertRedirect();
+        $this->assertDatabaseHas('store_products', ['id' => 2, 'record_order_id' => 1]);
+
+        $this->patch($up, ['direction' => 'down'])->assertRedirect()->assertSessionHas('success');
+        $this->assertDatabaseHas('store_products', ['id' => 2, 'record_order_id' => 2]);
+        $this->patch(route('funcamp-catalog.move', ['type' => 'services', 'id' => 1]), ['direction' => 'down'])
+            ->assertRedirect()->assertSessionHas('success');
+        $this->assertDatabaseHas('store_services', ['id' => 1, 'record_order_id' => 2]);
     }
 
     public function test_catalog_index_renders_items_without_a_loading_placeholder(): void
