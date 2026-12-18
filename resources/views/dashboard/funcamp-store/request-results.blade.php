@@ -55,7 +55,7 @@
                 <table class="store-requests-table">
                     <thead>
                         <tr>
-                            @foreach (['order', 'camp', 'amount', 'payment', 'status', 'duration'] as $column)
+                            @foreach (['order', 'camp', 'details', 'amount', 'payment', 'status', 'duration'] as $column)
                                 <th scope="col">{{ __('store_requests.'.$column) }}</th>
                             @endforeach
                         </tr>
@@ -70,6 +70,13 @@
                                     </a>
                                 </th>
                                 <td><bdi>{{ $order->camp ?: __('store_requests.camp_fallback', ['id' => $order->icamp_order_id]) }}</bdi></td>
+                                <td>
+                                    <button type="button" class="store-requests-control" data-store-details
+                                        aria-haspopup="dialog" aria-controls="store-order-dialog-{{ $order->id }}"
+                                        aria-label="{{ __('store_requests.view_details', ['id' => $order->id]) }}">
+                                        <i class="fas fa-eye" aria-hidden="true"></i>
+                                    </button>
+                                </td>
                                 <td><bdi>{{ number_format($order->total_amount, 2) }}</bdi></td>
                                 <td>
                                     <i @class(['fas', 'fa-check' => $order->payment === 'paid', 'fa-times' => $order->payment === 'unpaid']) aria-hidden="true"></i>
@@ -82,11 +89,32 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="store-requests-empty">{{ __('store_requests.empty') }}</td></tr>
+                            <tr><td colspan="7" class="store-requests-empty">{{ __('store_requests.empty') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
+            @foreach ($orders as $order)
+                <dialog class="store-requests-dialog" id="store-order-dialog-{{ $order->id }}"
+                    aria-labelledby="store-order-dialog-title-{{ $order->id }}">
+                    <h2 id="store-order-dialog-title-{{ $order->id }}">{{ __('store_requests.details') }}</h2>
+                    <dl>
+                        <dt>{{ __('store_requests.order_id') }}</dt>
+                        <dd><bdi>#{{ $order->id }}</bdi></dd>
+                        <dt>{{ __('store_requests.customer_name') }}</dt>
+                        <dd><bdi>{{ $order->customer?->name ?: '—' }}</bdi></dd>
+                        <dt>{{ __('store_requests.customer_id') }}</dt>
+                        <dd><bdi>{{ $order->icamp_customer_id ?? '—' }}</bdi></dd>
+                        <dt>{{ __('store_requests.customer_email') }}</dt>
+                        <dd><bdi>{{ $order->customer?->email ?: '—' }}</bdi></dd>
+                        <dt>{{ __('store_requests.camp') }}</dt>
+                        <dd><bdi>{{ $order->camp ?: __('store_requests.camp_fallback', ['id' => $order->icamp_order_id]) }}</bdi></dd>
+                    </dl>
+                    <form method="dialog">
+                        <button class="store-requests-control" type="submit" autofocus>{{ __('dashboard.close') }}</button>
+                    </form>
+                </dialog>
+            @endforeach
             @if ($orders->total())
                 <div class="store-requests-pagination">
                     @if ($orders->count())
@@ -162,7 +190,7 @@
                                 @csrf
                                 <input type="hidden" name="from" value="{{ $selected->display_status }}">
                                 <button class="store-requests-action" type="submit">
-                                    <i class="fas fa-{{ ['in_progress' => 'box', 'in_transit' => 'truck', 'delivered' => 'check'][$nextStatus] }}" aria-hidden="true"></i>
+                                    <i class="fas fa-{{ $nextStatus === 'delivered' ? 'check' : 'box' }}" aria-hidden="true"></i>
                                     {{ __('store_requests.action_'.$nextStatus) }}
                                 </button>
                             </form>

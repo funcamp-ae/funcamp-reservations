@@ -15,7 +15,11 @@ use Illuminate\Validation\Rule;
 
 final class StoreRequestsController extends Controller
 {
-    private const TRANSITIONS = ['new' => 'in_progress', 'in_progress' => 'in_transit', 'in_transit' => 'delivered'];
+    private const TRANSITIONS = [
+        'new' => 'in_progress',
+        'in_progress' => 'delivered',
+        'in_transit' => 'delivered',
+    ];
 
     public function index(Request $request): Response
     {
@@ -91,12 +95,16 @@ final class StoreRequestsController extends Controller
         $search = ltrim(trim($filters['q'] ?? ''), '#');
         if ($search !== '') {
             $pattern = '%'.strtr(mb_strtolower($search), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
-            $orders->where(function (Builder $query) use ($search, $pattern): void {
+            $hasCampSnapshot = Schema::hasColumn('store_orders', 'camp_name_snapshot');
+            $orders->where(function (Builder $query) use ($search, $pattern, $hasCampSnapshot): void {
                 $query->whereExists(function (Builder $camp) use ($pattern): void {
                     $camp->from('order_service')->join('services', 'services.id', '=', 'order_service.service_id')
                         ->whereColumn('order_service.order_id', 'store_orders.icamp_order_id')
                         ->whereRaw("LOWER(services.name) LIKE ? ESCAPE '!'", [$pattern]);
                 });
+                if ($hasCampSnapshot) {
+                    $query->orWhereRaw("LOWER(store_orders.camp_name_snapshot) LIKE ? ESCAPE '!'", [$pattern]);
+                }
                 if (ctype_digit($search) && strlen($search) <= 18) {
                     $query->orWhere('store_orders.id', (int) $search);
                 }
@@ -109,8 +117,12 @@ final class StoreRequestsController extends Controller
             ->selectRaw('CASE WHEN EXISTS ('.$paid->toSql().') THEN 1 ELSE 0 END as paid', $paid->getBindings())
             ->orderByDesc('store_orders.id')->paginate(7)->appends($filters);
         $reservations = Order::with('services:id,name')->whereIn('id', $page->pluck('icamp_order_id'))->get(['id'])->keyBy('id');
+        $customers = DB::table('customers')->whereIn('id', $page->pluck('icamp_customer_id'))
+            ->get(['id', 'name', 'phone', 'email'])->keyBy('id');
         foreach ($page as $order) {
-            $order->camp = $reservations->get($order->icamp_order_id)?->services->pluck('name')->unique()->join(' / ');
+            $order->camp = ($order->camp_name_snapshot ?? null)
+                ?: $reservations->get($order->icamp_order_id)?->services->pluck('name')->unique()->join(' / ');
+            $order->customer = $customers->get($order->icamp_customer_id);
             $order->display_status = $order->fulfillment_status ?? ($order->status === 'pending_payment' ? 'awaiting_payment' : 'fulfillment_awaiting');
             $readyAt = $order->ready_at ? CarbonImmutable::parse($order->ready_at, 'UTC') : null;
             $order->late = $readyAt && isset(self::TRANSITIONS[$order->display_status]) && $readyAt->lte($now->subMinutes($lateMinutes ?? 15));
@@ -123,7 +135,7 @@ final class StoreRequestsController extends Controller
         }
 
         $selected = $page->firstWhere('id', $filters['order'] ?? null) ?? $page->first();
-        $customer = $selected ? DB::table('customers')->where('id', $selected->icamp_customer_id)->first(['name', 'phone']) : null;
+        $customer = $selected?->customer;
         $lines = $selected ? DB::table('store_order_lines')->where('store_order_id', $selected->id)->orderBy('id')->get() : collect();
         foreach (['product' => 'store_products', 'service' => 'store_services'] as $type => $table) {
             $items = $lines->where('item_type', $type);

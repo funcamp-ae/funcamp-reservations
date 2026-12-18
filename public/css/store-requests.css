@@ -2,7 +2,6 @@
     --orders-brand: var(--primary-brown, #8b4513);
     --orders-brand-dark: var(--dark-brown, #644220);
     --orders-border: #e9dfd4;
-    color: #30251e;
     border: 1px solid var(--orders-border);
     border-radius: 14px;
     padding: clamp(12px, 2vw, 24px);
@@ -14,7 +13,7 @@
     margin-block-end: 18px;
 }
 
-.store-requests-nav .nav-link { color: var(--orders-brand-dark) !important; }
+.store-requests-nav .nav-link { color: inherit !important; }
 .store-requests-nav .nav-link:hover { background: #f4e5d4; }
 .store-requests-nav .nav-link.active { background: #f9e8d2; }
 
@@ -39,13 +38,12 @@
 .store-requests-total { justify-content: space-between; }
 
 .store-requests-heading { margin-block-end: 16px; }
-.store-requests h1, .store-requests h2 { color: var(--orders-brand-dark) !important; margin: 0; }
+.store-requests h1, .store-requests h2 { margin: 0; }
 .store-requests h1 { font-size: clamp(23px, 3vw, 32px); font-weight: 800; }
 .store-requests h2 { font-size: 18px; }
 .store-requests i { color: inherit; }
 
 .store-requests-live {
-    color: var(--orders-brand-dark);
     background: #f4e5d4;
     border-radius: 20px;
     padding: 4px 11px;
@@ -62,7 +60,7 @@
     background: var(--orders-brand);
 }
 
-.store-requests-live.is-paused { color: #6e4717; background: #f8e9d0; }
+.store-requests-live.is-paused { background: #f8e9d0; }
 .store-requests-live.is-paused::before { background: #a1681b; }
 
 .store-requests-card {
@@ -95,7 +93,7 @@
 .store-requests-stat[data-status="in_progress"] i { color: #9f721c; }
 .store-requests-stat[data-status="in_transit"] i { color: #7965a4; }
 .store-requests-stat[data-status="delivered"] i { color: #2f8058; }
-.store-requests-stat strong { display: block; color: var(--orders-brand-dark); font-size: 30px; line-height: 1.25; }
+.store-requests-stat strong { display: block; font-size: 30px; line-height: 1.25; }
 
 .store-requests-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 29%); align-items: start; gap: 14px; }
 .store-requests-grid:has([data-selected-order=""]) { grid-template-columns: minmax(0, 1fr); }
@@ -106,7 +104,7 @@
 .store-requests-control,
 .store-requests-filters input,
 .store-requests-filters select {
-    color: #493527;
+    color: inherit;
     background: #fff;
     border: 1px solid #d9cbbb;
     border-radius: 7px;
@@ -116,9 +114,8 @@
 }
 
 .store-requests-control { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; }
-.store-requests-control:hover { color: var(--orders-brand-dark); background: #f7eee4; }
+.store-requests-control:hover { background: #f7eee4; }
 .store-requests :is(a, button, input, select):focus-visible { outline: 2px solid var(--orders-brand); outline-offset: 2px; }
-.store-requests .store-requests-nav .nav-link:focus-visible { outline-color: #fff; }
 .store-requests-late { color: #8d2326; background: #fbe7e5; border-radius: 7px; padding: 5px 8px; font-weight: 700; }
 .store-requests-late:hover { color: #8d2326; background: #f7d7d4; }
 .store-requests-late[aria-current] { border-color: #b63d42; }
@@ -127,7 +124,7 @@
 .store-requests-table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .store-requests-table :is(th, td) { padding: 10px 9px; border-block-end: 1px solid var(--orders-border); text-align: start; white-space: nowrap; }
 .store-requests-table th:first-child { border-inline-start: 3px solid transparent; }
-.store-requests-table tbody th a { color: var(--orders-brand-dark) !important; font-weight: 800; }
+.store-requests-table tbody th a { color: inherit !important; font-weight: 800; }
 .store-requests-table tbody tr[data-store-order-row] { cursor: pointer; }
 .store-requests-table tbody tr:hover { background: #faf4ed; }
 .store-requests-table tr.is-late { background: #fff4f2; }
@@ -141,7 +138,7 @@
 
 .store-requests-status { display: inline-block; padding: 3px 9px; border-radius: 12px; background: #efebe6; }
 .store-requests-status[data-status="new"] { background: #dceef9; color: #1c526d; }
-.store-requests-status[data-status="in_progress"] { background: #fae9c8; color: #664611; }
+.store-requests-status[data-status="in_progress"] { background: #fae9c8; }
 .store-requests-status[data-status="in_transit"] { background: #ece4f8; color: #502f77; }
 .store-requests-status[data-status="delivered"] { background: #ddf4e5; color: #1c5938; }
 .store-requests-table .store-requests-empty { text-align: center; padding: 30px 12px; white-space: normal; }
@@ -152,7 +149,7 @@
 .store-requests-details header { padding: 11px 13px; border-block-end: 1px solid var(--orders-border); }
 .store-requests-detail-body { padding: 10px 13px 13px; }
 .store-requests-detail-heading { padding-block-end: 9px; }
-.store-requests-detail-heading strong { color: var(--orders-brand-dark); font-size: 24px; }
+.store-requests-detail-heading strong { font-size: 24px; }
 .store-requests-contact { display: grid; gap: 5px; padding-block: 10px; border-block-start: 1px solid var(--orders-border); }
 .store-requests-contact i { width: 15px; }
 .store-requests-items { list-style: none; padding: 0; margin: 0; }
@@ -161,7 +158,23 @@
 .store-requests-items img { object-fit: contain; }
 .store-requests-items i { color: #856e58; width: 40px; text-align: center; }
 .store-requests-total { border-block-start: 1px solid var(--orders-border); padding-block: 12px; font-weight: 700; }
-.store-requests-total strong { color: var(--orders-brand-dark); font-size: 17px; }
+.store-requests-total strong { font-size: 17px; }
+
+.store-requests-dialog {
+    box-sizing: border-box;
+    width: min(420px, calc(100% - 24px));
+    max-height: calc(100% - 24px);
+    padding: 20px;
+    background: var(--bs-card-bg, #fff);
+    color: var(--bs-card-color, inherit);
+    border: 1px solid var(--orders-border);
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+}
+.store-requests-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.store-requests-dialog dl { margin-block: 16px; }
+.store-requests-dialog dd { margin-block-end: 10px; }
+.store-requests-dialog form { text-align: end; }
 
 .store-requests-action {
     border: 0;

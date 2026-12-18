@@ -3,7 +3,7 @@
 @section('pageTitle', __('store_requests.title'))
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/store-requests.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('css/store-requests.css') }}?v=5">
 @endpush
 
 @section('content')
@@ -47,5 +47,5 @@
 @endsection
 
 @push('scripts')
-    <script defer src="{{ asset('js/store-requests.js') }}"></script>
+    <script defer src="{{ asset('js/store-requests.js') }}?v=2"></script>
 @endpush

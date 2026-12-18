@@ -35,18 +35,19 @@ class StoreRequestsTest extends TestCase
         DB::statement('CREATE TABLE store_fulfillments (id INTEGER PRIMARY KEY, store_order_id INTEGER UNIQUE,
             status TEXT, created_at DATETIME, updated_at DATETIME)');
         DB::statement('CREATE TABLE orders (id INTEGER PRIMARY KEY)');
-        DB::statement('CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, phone TEXT)');
+        DB::statement('CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, phone TEXT, email TEXT)');
         DB::statement('CREATE TABLE services (id INTEGER PRIMARY KEY, name TEXT)');
         DB::statement('CREATE TABLE order_service (order_id INTEGER, service_id INTEGER, price DECIMAL)');
 
         DB::table('orders')->insert(['id' => 41]);
-        DB::table('customers')->insert(['id' => 15, 'name' => 'Test Guest', 'phone' => '0501234567']);
+        DB::table('customers')->insert(['id' => 15, 'name' => 'Test Guest', 'phone' => '0501234567', 'email' => 'guest@example.test']);
+        DB::table('customers')->insert(['id' => 16, 'name' => 'Second Guest', 'phone' => '0501234568', 'email' => 'second@example.test']);
         DB::table('services')->insert(['id' => 5, 'name' => 'Gold Camp']);
         DB::table('order_service')->insert(['order_id' => 41, 'service_id' => 5]);
         DB::table('store_orders')->insert([
             ['id' => 1, 'icamp_order_id' => 41, 'icamp_customer_id' => 15, 'status' => 'confirmed',
                 'total_amount' => 12, 'currency' => 'AED', 'created_at' => '2026-12-16 20:03:00'],
-            ['id' => 2, 'icamp_order_id' => 41, 'icamp_customer_id' => 15, 'status' => 'pending_payment',
+            ['id' => 2, 'icamp_order_id' => 41, 'icamp_customer_id' => 16, 'status' => 'pending_payment',
                 'total_amount' => 18, 'currency' => 'AED', 'created_at' => '2026-12-17 19:59:00'],
         ]);
         DB::table('store_payments')->insert(['store_order_id' => 1, 'status' => 'paid', 'refund_status' => null]);
@@ -67,12 +68,18 @@ class StoreRequestsTest extends TestCase
         $this->get($url, ['X-Store-Requests-Refresh' => '1'])->assertOk()
             ->assertSee('Gold Camp')->assertSee('Test Guest')->assertSee('Firewood')
             ->assertSee('class="store-requests-new-dot"', false)
+            ->assertSee('aria-controls="store-order-dialog-1"', false)
+            ->assertSee('guest@example.test')
+            ->assertSee('<dd><bdi>15</bdi></dd>', false)
             ->assertSee('data-selected-order="1"', false)
             ->assertDontSee('>#2<', false);
 
         $url = route('funcamp-catalog.requests', ['status' => 'awaiting_payment', 'q' => '#2']);
         $this->get($url, ['X-Store-Requests-Refresh' => '1'])->assertOk()
-            ->assertSee('data-selected-order="2"', false)->assertDontSee('Firewood');
+            ->assertSee('data-selected-order="2"', false)
+            ->assertSee('aria-controls="store-order-dialog-2"', false)
+            ->assertSee('second@example.test')->assertDontSee('guest@example.test')
+            ->assertDontSee('Firewood');
     }
 
     public function test_status_updates_require_manage_permission_and_a_current_paid_order_state(): void
@@ -87,14 +94,22 @@ class StoreRequestsTest extends TestCase
         $this->assertDatabaseHas('store_fulfillments', ['store_order_id' => 1, 'status' => 'in_progress']);
         $this->get(route('funcamp-catalog.requests'), ['X-Store-Requests-Refresh' => '1'])
             ->assertOk()->assertDontSee('class="store-requests-new-dot"', false);
-        $this->post($url, ['from' => 'in_progress'])->assertSessionHas('success');
-        $this->assertDatabaseHas('store_fulfillments', ['store_order_id' => 1, 'status' => 'in_transit']);
+        $this->get(route('funcamp-catalog.requests', ['order' => 1]), ['X-Store-Requests-Refresh' => '1'])
+            ->assertOk()->assertSee(__('store_requests.action_delivered'))->assertDontSee('بدء التوصيل');
 
         DB::table('store_payments')->where('store_order_id', 1)->update(['refund_status' => 'refunded']);
-        $this->post($url, ['from' => 'in_transit'])->assertSessionHas('warning');
-        $this->assertDatabaseHas('store_fulfillments', ['store_order_id' => 1, 'status' => 'in_transit']);
+        $this->post($url, ['from' => 'in_progress'])->assertSessionHas('warning');
+        $this->assertDatabaseHas('store_fulfillments', ['store_order_id' => 1, 'status' => 'in_progress']);
 
         DB::table('store_payments')->where('store_order_id', 1)->update(['refund_status' => null]);
+        $this->post($url, ['from' => 'in_progress'])->assertSessionHas('success');
+        $this->assertDatabaseHas('store_fulfillments', ['store_order_id' => 1, 'status' => 'delivered']);
+    }
+
+    public function test_legacy_in_transit_orders_can_still_be_delivered(): void
+    {
+        DB::table('store_fulfillments')->where('store_order_id', 1)->update(['status' => 'in_transit']);
+        $url = route('funcamp-catalog.requests.advance', 1);
         $this->post($url, ['from' => 'in_transit'])->assertSessionHas('success');
         $this->assertDatabaseHas('store_fulfillments', ['store_order_id' => 1, 'status' => 'delivered']);
     }

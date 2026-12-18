@@ -10,6 +10,12 @@
     }
 
     dashboard.addEventListener('click', event => {
+        const detailsButton = event.target.closest('[data-store-details]');
+        if (detailsButton) {
+            document.getElementById(detailsButton.getAttribute('aria-controls'))?.showModal();
+            return;
+        }
+
         if (event.target.closest('[data-store-print]')) {
             window.print();
             return;
@@ -23,7 +29,9 @@
 
     let refreshing = false;
     let submitting = false;
-    dashboard.addEventListener('submit', () => { submitting = true; });
+    dashboard.addEventListener('submit', event => {
+        if (event.target.method !== 'dialog') submitting = true;
+    });
     window.addEventListener('pageshow', () => { submitting = false; });
 
     async function refresh() {
@@ -47,7 +55,8 @@
             const replacements = currentSections.map(section => incoming.querySelector(`[data-store-refresh="${section.dataset.storeRefresh}"]`));
             if (replacements.some(section => !section)) throw new Error('Order data unavailable');
 
-            if (!submitting && !currentSections.some(section => section.contains(document.activeElement))) {
+            if (!submitting && !dashboard.querySelector('dialog[open]')
+                && !currentSections.some(section => section.contains(document.activeElement))) {
                 currentSections.forEach((section, index) => section.replaceWith(replacements[index]));
             }
             showLiveStatus(true);
