@@ -39,7 +39,7 @@
 
     @can('store.show')
         <div class="menu-item">
-            <a class="menu-link py-3 {{ request()->routeIs('funcamp-catalog.*') ? 'active' : '' }}" href="{{ route('funcamp-catalog.index') }}">
+            <a class="menu-link py-3 {{ request()->routeIs('funcamp-catalog.*', 'store-access.settings*') ? 'active' : '' }}" href="{{ route('funcamp-catalog.index') }}">
                 <span class="menu-icon">
                     <img src="{{ asset('images/funcamp-store-menu.png') }}" alt="" width="25" height="25">
                 </span>
@@ -47,12 +47,6 @@
             </a>
         </div>
         @can('store.manage')
-            <div class="menu-item">
-                <a class="menu-link py-3 {{ request()->routeIs('store-access.settings*') ? 'active' : '' }}" href="{{ route('store-access.settings') }}">
-                    <span class="menu-icon"><i class="fas fa-cog" aria-hidden="true"></i></span>
-                    <span class="menu-title">@lang('store_access_settings.title')</span>
-                </a>
-            </div>
             <div class="menu-item">
                 <a class="menu-link py-3 {{ request()->routeIs('store-fulfillment.settings*') ? 'active' : '' }}" href="{{ route('store-fulfillment.settings') }}">
                     <span class="menu-icon">

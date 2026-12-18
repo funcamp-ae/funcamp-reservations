@@ -67,7 +67,8 @@ class StoreRequestsTest extends TestCase
         $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-17 09:00:00', 'UTC'));
 
         $this->get(route('funcamp-catalog.index'))->assertOk()
-            ->assertSee('href="'.route('funcamp-catalog.requests').'"', false);
+            ->assertSee('href="'.route('funcamp-catalog.requests').'"', false)
+            ->assertSee('class="nav-link " href="'.route('store-access.settings').'"', false);
 
         $url = route('funcamp-catalog.requests', ['date' => '2026-12-17', 'q' => 'gold', 'late' => 1]);
         $this->get($url)->assertOk()->assertSee('متابعة الطلبات')->assertSee('بدء التجهيز');
@@ -186,6 +187,7 @@ class StoreRequestsTest extends TestCase
 
         DB::table('store_access_settings')->insert(['id' => 1, 'before_minutes' => 95, 'after_minutes' => 30]);
         $this->get($url)->assertOk()->assertSee('name="before_hours"', false)->assertSee('name="after_hours"', false)
+            ->assertSee('class="nav-link active" href="'.$url.'"', false)
             ->assertSee('value="1.58"', false)->assertSee('value="0.5"', false);
         $this->actingAs($this->admin(2))->getJson($url)->assertForbidden();
         $this->putJson($url, ['before_hours' => 1.5, 'after_hours' => 0.5])->assertForbidden();
@@ -196,6 +198,8 @@ class StoreRequestsTest extends TestCase
         $this->assertDatabaseHas('store_access_settings', ['id' => 1, 'before_minutes' => 95, 'after_minutes' => 30]);
         $this->put($url, ['before_hours' => 1.5, 'after_hours' => 0.25])
             ->assertRedirect($url)->assertSessionHas('success');
+        $this->get($url)->assertOk()->assertSee(__('store_access_settings.saved'))
+            ->assertDontSee('class="alert alert-success"', false);
         $this->assertDatabaseHas('store_access_settings', ['id' => 1, 'before_minutes' => 90, 'after_minutes' => 15]);
         $this->put($url, ['before_hours' => 0, 'after_hours' => 0])->assertRedirect($url);
         $this->assertDatabaseHas('store_access_settings', ['id' => 1, 'before_minutes' => 0, 'after_minutes' => 0]);

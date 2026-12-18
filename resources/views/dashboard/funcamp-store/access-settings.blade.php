@@ -5,14 +5,11 @@
 @section('content')
     <div class="container-xxl">
         <section class="card" aria-labelledby="store-access-settings-title">
-            <div class="card-header align-items-center">
+            <div class="card-header flex-wrap align-items-center gap-3 py-4">
+                @include('dashboard.funcamp-store.tabs', ['activeTab' => 'settings'])
                 <h1 class="card-title" id="store-access-settings-title">{{ __('store_access_settings.title') }}</h1>
             </div>
             <div class="card-body">
-                @if (session('success'))
-                    <p class="alert alert-success" role="status">{{ session('success') }}</p>
-                @endif
-
                 @if ($available)
                     <p id="store-access-settings-help">{{ __('store_access_settings.help') }}</p>
                     <form method="POST" action="{{ route('store-access.settings.update') }}" aria-describedby="store-access-settings-help">

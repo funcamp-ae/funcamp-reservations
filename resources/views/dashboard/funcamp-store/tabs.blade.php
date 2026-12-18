@@ -6,4 +6,10 @@
             {{ $tab === 'requests' ? __('store_requests.tab') : __('store_catalog.'.$tab) }}
         </a>
     @endforeach
+    @can('store.manage')
+        <a class="nav-link {{ $activeTab === 'settings' ? 'active' : '' }}" href="{{ route('store-access.settings') }}"
+            @if ($activeTab === 'settings') aria-current="page" @endif>
+            {{ __('store_access_settings.title') }}
+        </a>
+    @endcan
 </nav>
