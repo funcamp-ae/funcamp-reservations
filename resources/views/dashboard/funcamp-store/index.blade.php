@@ -4,9 +4,6 @@
 
 @section('content')
 <div class="container-xxl">
-    @if (session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
     @if ($errors->any())
         @php
             $catalogContext = old('_catalog_context');
