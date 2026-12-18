@@ -116,12 +116,14 @@ final class StoreRequestsController extends Controller
             'fulfillment.created_at as ready_at', 'fulfillment.updated_at as fulfillment_updated_at')
             ->selectRaw('CASE WHEN EXISTS ('.$paid->toSql().') THEN 1 ELSE 0 END as paid', $paid->getBindings())
             ->orderByDesc('store_orders.id')->paginate(7)->appends($filters);
-        $reservations = Order::with('services:id,name')->whereIn('id', $page->pluck('icamp_order_id'))->get(['id'])->keyBy('id');
+        $reservations = Order::with('services:id,name')->whereIn('id', $page->pluck('icamp_order_id'))->get(['id', 'date'])->keyBy('id');
         $customers = DB::table('customers')->whereIn('id', $page->pluck('icamp_customer_id'))
             ->get(['id', 'name', 'phone', 'email'])->keyBy('id');
         foreach ($page as $order) {
+            $reservation = $reservations->get($order->icamp_order_id);
             $order->camp = ($order->camp_name_snapshot ?? null)
-                ?: $reservations->get($order->icamp_order_id)?->services->pluck('name')->unique()->join(' / ');
+                ?: $reservation?->services->pluck('name')->unique()->join(' / ');
+            $order->reservation_date = $reservation?->date;
             $order->customer = $customers->get($order->icamp_customer_id);
             $order->display_status = $order->fulfillment_status ?? ($order->status === 'pending_payment' ? 'awaiting_payment' : 'fulfillment_awaiting');
             $readyAt = $order->ready_at ? CarbonImmutable::parse($order->ready_at, 'UTC') : null;

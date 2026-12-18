@@ -97,12 +97,12 @@
             @foreach ($orders as $order)
                 <dialog class="store-requests-dialog" id="store-order-dialog-{{ $order->id }}"
                     aria-labelledby="store-order-dialog-title-{{ $order->id }}">
-                    <h2 id="store-order-dialog-title-{{ $order->id }}">{{ __('store_requests.details') }}</h2>
+                    <h2 id="store-order-dialog-title-{{ $order->id }}">{{ __('store_requests.reservation_details') }}</h2>
                     <dl>
-                        <dt>{{ __('store_requests.order_id') }}</dt>
-                        <dd><bdi>#{{ $order->id }}</bdi></dd>
                         <dt>{{ __('store_requests.reservation_id') }}</dt>
                         <dd><bdi>{{ $order->icamp_order_id ? '#'.$order->icamp_order_id : '—' }}</bdi></dd>
+                        <dt>{{ __('store_requests.reservation_date') }}</dt>
+                        <dd><bdi>{{ $order->reservation_date ?? '—' }}</bdi></dd>
                         <dt>{{ __('store_requests.customer_name') }}</dt>
                         <dd><bdi>{{ $order->customer?->name ?: '—' }}</bdi></dd>
                         <dt>{{ __('store_requests.customer_id') }}</dt>
