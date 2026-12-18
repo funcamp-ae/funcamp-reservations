@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Services\StoreCustomerWhatsAppNotifications;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,15 +34,14 @@ final class StoreFulfillmentController extends Controller
         ]);
     }
 
-    public function start(Request $request, int $id): RedirectResponse
+    public function start(Request $request, int $id, StoreCustomerWhatsAppNotifications $notifications): RedirectResponse
     {
         abort_unless($request->user()->isActive(), 403);
         abort_unless(Schema::hasTable('store_fulfillments'), 503);
         $task = DB::table('store_fulfillments')->where('id', $id);
 
-        $updated = (clone $task)->where('status', 'new')
-            ->update(['status' => 'in_progress', 'updated_at' => now('UTC')]);
-        abort_if($updated === 0 && ! $task->exists(), 404);
+        $updated = $notifications->advance($task, 'new', 'in_progress');
+        abort_if(! $updated && ! $task->exists(), 404);
 
         return redirect()->route('store-fulfillment.index');
     }

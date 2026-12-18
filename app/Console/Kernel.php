@@ -32,6 +32,7 @@ class Kernel extends ConsoleKernel
         // فحص حالة المدفوعات كل دقيقتين
         $schedule->command('payments:check-status')->everyMinute();
         $schedule->command('store:broadcast-fulfillments')->everyMinute()->withoutOverlapping(5);
+        $schedule->command('store:send-customer-whatsapp')->everyMinute()->withoutOverlapping(20)->runInBackground();
 
 
         $schedule->command('survey:send-emails')

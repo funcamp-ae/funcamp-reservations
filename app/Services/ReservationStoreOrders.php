@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Schema;
 
 final class ReservationStoreOrders
 {
+    public function __construct(private StoreCustomerWhatsAppNotifications $notifications) {}
+
     public function forReservation(int $reservationId): ?LengthAwarePaginator
     {
         if (! Schema::hasTable('store_orders')
@@ -48,7 +50,7 @@ final class ReservationStoreOrders
         $task = DB::table('store_fulfillments')->where('store_order_id', $storeOrderId)
             ->whereIn('store_order_id', $this->eligibleOrders($reservationId)->select('id'));
 
-        return (clone $task)->where('status', 'new')->update(['status' => 'in_progress', 'updated_at' => now('UTC')]) === 1
+        return $this->notifications->advance($task, 'new', 'in_progress')
             || $task->exists();
     }
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Services\StoreCustomerWhatsAppNotifications;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -40,7 +41,7 @@ final class StoreRequestsController extends Controller
         return response()->view($view, $data)->header('Cache-Control', 'private, no-store');
     }
 
-    public function advance(Request $request, int $id): RedirectResponse
+    public function advance(Request $request, int $id, StoreCustomerWhatsAppNotifications $notifications): RedirectResponse
     {
         abort_unless($this->schemaReady(), 503);
         $input = $request->validate(['from' => ['required', Rule::in(array_keys(self::TRANSITIONS))]]);
@@ -48,12 +49,12 @@ final class StoreRequestsController extends Controller
 
         abort_unless(DB::table('store_fulfillments')->where('store_order_id', $id)->exists(), 404);
 
-        $updated = DB::table('store_fulfillments')->where('store_order_id', $id)->where('status', $from)
+        $task = DB::table('store_fulfillments')->where('store_order_id', $id)
             ->whereIn('store_order_id', DB::table('store_orders')->select('store_orders.id')->where('store_orders.id', $id)
                 ->where('store_orders.status', 'confirmed')->where(function (Builder $orders): void {
                     $orders->where('store_orders.total_amount', 0)->addWhereExistsQuery($this->paidPayment(), 'or');
-                }))
-            ->update(['status' => self::TRANSITIONS[$from], 'updated_at' => now('UTC')]);
+                }));
+        $updated = $notifications->advance($task, $from, self::TRANSITIONS[$from]);
 
         return redirect()->route('funcamp-catalog.requests', ['order' => $id] + $request->only('date', 'q', 'status', 'late', 'page'))
             ->with($updated ? 'success' : 'warning', __('store_requests.'.($updated ? 'updated' : 'stale')));

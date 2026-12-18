@@ -90,10 +90,10 @@ class WhatsappMessageTemplate extends Model
     }
 
     // Get bilingual message (Arabic + English)
-    public function getBilingualMessage($serviceSiteData = null, $order = null, $context = null, $customerName = '')
+    public function getBilingualMessage($serviceSiteData = null, $order = null, $context = null, $customerName = '', array $replacements = [])
     {
-        $arabicMessage = $this->processMessageContent($this->message_ar, $serviceSiteData, $order , $customerName);
-        $englishMessage = $this->processMessageContent($this->message_en, $serviceSiteData, $order, $customerName);
+        $arabicMessage = $this->processMessageContent($this->message_ar, $serviceSiteData, $order, $customerName, $replacements);
+        $englishMessage = $this->processMessageContent($this->message_en, $serviceSiteData, $order, $customerName, $replacements);
         
         if ($context) {
             return $arabicMessage . "<br>" . "━━━━━━━━━━━━━" . "<br>" . $englishMessage;
@@ -103,10 +103,17 @@ class WhatsappMessageTemplate extends Model
     }
 
     // Helper method to process message content
-    private function processMessageContent($message, $serviceSiteData = null, $order = null, $customerName = '')
+    private function processMessageContent($message, $serviceSiteData = null, $order = null, $customerName = '', array $replacements = [])
     {
         // Build variables and placeholders map
-        $placeholders = $this->buildPlaceholdersFromOrder($order, $serviceSiteData , $customerName);
+        $escapedReplacements = [];
+        foreach ($replacements as $placeholder => $value) {
+            $escapedReplacements[htmlspecialchars($placeholder, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')] = $value;
+        }
+        $placeholders = array_diff_key(
+            $this->buildPlaceholdersFromOrder($order, $serviceSiteData, $customerName),
+            $replacements + $escapedReplacements,
+        );
         \Log::info('Processing WhatsApp message template', [
             'placeholders' => $placeholders,
         ]);
@@ -173,7 +180,8 @@ class WhatsappMessageTemplate extends Model
         $message = preg_replace('/\n{3,}/', "\n\n", $message); // Max 2 consecutive line breaks
         $message = trim($message); // Remove leading/trailing whitespace
         
-        return $message;
+        // The editor may encode ampersands in placeholders such as [Camp Type & Number].
+        return strtr($message, array_map('strval', $replacements));
     }
 
     /**

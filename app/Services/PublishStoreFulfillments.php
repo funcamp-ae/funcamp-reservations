@@ -10,12 +10,10 @@ use Throwable;
 
 final class PublishStoreFulfillments
 {
-    private StoreFulfillmentWhatsAppNotifier $whatsAppNotifier;
-
-    public function __construct(StoreFulfillmentWhatsAppNotifier $whatsAppNotifier)
-    {
-        $this->whatsAppNotifier = $whatsAppNotifier;
-    }
+    public function __construct(
+        private StoreFulfillmentWhatsAppNotifier $whatsAppNotifier,
+        private StoreCustomerWhatsAppNotifications $customerNotifications,
+    ) {}
 
     public function run(): void
     {
@@ -23,20 +21,27 @@ final class PublishStoreFulfillments
             return;
         }
 
-        $pending = DB::table('store_fulfillments')->where('status', 'new')->whereNull('first_alert_queued_at');
-        $ids = (clone $pending)->orderBy('id')->limit(250)->pluck('id');
-        if ($ids->isEmpty()) {
+        $ids = DB::transaction(function (): array {
+            $pending = DB::table('store_fulfillments')->where('status', 'new')->whereNull('first_alert_queued_at');
+            $ids = (clone $pending)->orderBy('id')->limit(250)->lockForUpdate()->pluck('id')->all();
+            if ($ids !== []) {
+                $pending->whereIn('id', $ids)->update(['first_alert_queued_at' => now('UTC')]);
+                $this->customerNotifications->queueReceived($ids);
+            }
+
+            return $ids;
+        }, 3);
+        if ($ids === []) {
             return;
         }
 
         event(new StoreFulfillmentsChanged());
-        $pending->whereIn('id', $ids)->update(['first_alert_queued_at' => now('UTC')]);
 
         try {
-            $this->whatsAppNotifier->notify($ids->all());
+            $this->whatsAppNotifier->notify($ids);
         } catch (Throwable $failure) {
             Log::warning('Store fulfillment WhatsApp batch failed', [
-                'fulfillment_ids' => $ids->all(),
+                'fulfillment_ids' => $ids,
                 'error_type' => $failure::class,
             ]);
         }
