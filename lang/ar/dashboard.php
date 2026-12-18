@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'store_order_received' => 'تم استلام طلب المتجر',
+    'store_order_preparing' => 'طلب المتجر قيد التجهيز',
+    'store_order_completed' => 'تم تسليم طلب المتجر',
     'store_fulfillment_new' => 'طلب متجر جديد',
     'store_fulfillment_order' => 'طلب متجر فن كامب :title جاهز للتنفيذ.',
     // Chat translations

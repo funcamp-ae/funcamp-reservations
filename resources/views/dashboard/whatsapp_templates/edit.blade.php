@@ -89,6 +89,7 @@
                             @endforeach
                         </ul>
                     </div>
+                    @include('dashboard.whatsapp_templates.store-placeholders', ['selectedType' => old('type', $template->type)])
                 </div>
             </div>
 
@@ -277,6 +278,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     opt.textContent = data.label || data.key;
                     typeSelect.appendChild(opt);
                     typeSelect.value = data.key;
+                    typeSelect.dispatchEvent(new Event('change', { bubbles: true }));
                     hideModalById('addTypeModal');
                     Swal.fire({ icon:'success', title:'@lang('dashboard.success')' });
                 },

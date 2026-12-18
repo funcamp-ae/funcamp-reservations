@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class StoreRequestsTest extends TestCase
@@ -38,6 +39,11 @@ class StoreRequestsTest extends TestCase
         DB::statement('CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, phone TEXT, email TEXT)');
         DB::statement('CREATE TABLE services (id INTEGER PRIMARY KEY, name TEXT)');
         DB::statement('CREATE TABLE order_service (order_id INTEGER, service_id INTEGER, price DECIMAL)');
+        (require database_path('migrations/2026_12_16_160001_create_store_fulfillment_alerts_table.php'))->up();
+        DB::statement("ALTER TABLE store_fulfillment_alerts ADD COLUMN kind TEXT NOT NULL DEFAULT 'new'");
+        DB::statement('DROP INDEX store_fulfillment_alert_unique');
+        DB::statement('CREATE UNIQUE INDEX store_fulfillment_alert_kind_unique
+            ON store_fulfillment_alerts (fulfillment_id, kind, recipient_id, channel)');
 
         DB::table('orders')->insert(['id' => 41, 'date' => '2026-12-18']);
         DB::table('customers')->insert(['id' => 15, 'name' => 'Test Guest', 'phone' => '0501234567', 'email' => 'guest@example.test']);
@@ -122,6 +128,55 @@ class StoreRequestsTest extends TestCase
         $url = route('funcamp-catalog.requests.advance', 1);
         $this->post($url, ['from' => 'in_transit'])->assertSessionHas('success');
         $this->assertDatabaseHas('store_fulfillments', ['store_order_id' => 1, 'status' => 'delivered']);
+    }
+
+    public function test_customer_receives_each_configured_template_once_when_order_advances_before_the_scheduler(): void
+    {
+        config([
+            'services.hypersender.instance_id' => 'test-instance',
+            'services.hypersender.api_url' => 'https://whatsapp.example.test',
+            'services.hypersender.token' => 'test-token',
+        ]);
+        DB::table('customers')->where('id', 15)->update(['phone' => '+971 50 123 4567']);
+        DB::statement('ALTER TABLE store_orders ADD COLUMN camp_name_snapshot TEXT');
+        DB::table('store_orders')->where('id', 1)->update(['camp_name_snapshot' => 'Gold Camp 01']);
+        DB::statement('CREATE TABLE whatsapp_message_templates (id INTEGER PRIMARY KEY, type TEXT, message_ar TEXT,
+            message_en TEXT, is_active BOOLEAN)');
+        DB::statement('CREATE TABLE whatsapp_placeholders (placeholder TEXT, variable_key TEXT)');
+        DB::table('whatsapp_placeholders')->insert(['placeholder' => '[Amount]', 'variable_key' => 'price']);
+        foreach ([
+            'store_order_received' => 'Received',
+            'store_order_preparing' => 'Preparing',
+            'store_order_completed' => 'Completed',
+        ] as $key => $text) {
+            DB::table('whatsapp_message_templates')->insert([
+                'type' => $key,
+                'message_ar' => 'أهلاً [اسم العميل]، الطلب #[رقم الطلب] | [نوع المخيم] | [تاريخ الحجز] | [المبلغ] درهم | [مدفوع / غير مدفوع]',
+                'message_en' => $text.' #[Order ID] for [Customer Name] (reservation [Reservation ID])'
+                    .' | [Camp Type &amp; Number] | [Booking Date] | AED [Amount] | [Paid / Unpaid]',
+                'is_active' => true,
+            ]);
+        }
+        Http::fake(['*' => Http::response([], 200)]);
+
+        $url = route('funcamp-catalog.requests.advance', 1);
+        $this->post($url, ['from' => 'new'])->assertSessionHas('success');
+        $this->post($url, ['from' => 'new'])->assertSessionHas('warning');
+        $this->post($url, ['from' => 'in_progress'])->assertSessionHas('success');
+        Http::assertNothingSent();
+
+        $this->artisan('store:send-customer-whatsapp')->assertSuccessful();
+        $this->artisan('store:send-customer-whatsapp')->assertSuccessful();
+
+        $requests = Http::recorded()->map(fn (array $record) => $record[0]);
+        $this->assertSame(array_fill(0, 3, '971501234567@c.us'), $requests->map(fn ($request) => $request['chatId'])->all());
+        $this->assertSame(['Received', 'Preparing', 'Completed'], $requests->map(fn ($request) =>
+            explode(' ', last(explode("\n\n", $request['text'])))[0])->all());
+        foreach ($requests as $request) {
+            $this->assertStringContainsString('#1 for Test Guest (reservation 41) | Gold Camp 01 | 18/12/2026 | AED 12.00 | Paid', $request['text']);
+            $this->assertStringContainsString('أهلاً Test Guest، الطلب #1 | Gold Camp 01 | 18/12/2026 | 12.00 درهم | مدفوع', $request['text']);
+        }
+        $this->assertSame(3, DB::table('store_fulfillment_alerts')->where('channel', 'customer_wa')->where('status', 'sent')->count());
     }
 
     private function admin(int $id): User

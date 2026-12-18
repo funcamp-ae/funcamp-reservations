@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'store_order_received' => 'Store order received',
+    'store_order_preparing' => 'Store order preparing',
+    'store_order_completed' => 'Store order delivered',
     'store_fulfillment_new' => 'New store order',
     'store_fulfillment_order' => 'FunCamp Store order :title is ready for fulfillment.',
     // Chat translations

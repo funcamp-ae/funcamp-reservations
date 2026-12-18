@@ -184,6 +184,13 @@ class StoreFulfillmentWhatsAppNotificationTest extends TestCase
             'recipient_id' => $employeeId,
         ]);
         $this->assertNotNull(DB::table('store_fulfillments')->where('id', 34)->value('first_alert_queued_at'));
+        $this->assertDatabaseHas('store_fulfillment_alerts', [
+            'fulfillment_id' => 34,
+            'kind' => 'received',
+            'recipient_id' => 1,
+            'channel' => 'customer_wa',
+            'status' => 'queued',
+        ]);
     }
 
     public function test_legacy_free_order_uses_reservation_camp_and_records_attachment_failure(): void

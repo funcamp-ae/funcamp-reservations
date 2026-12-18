@@ -1,6 +1,8 @@
 <?php
 
 use App\Services\PublishStoreFulfillments;
+use App\Services\StoreCustomerWhatsAppNotifications;
+use App\Services\WhatsAppService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 
@@ -22,3 +24,7 @@ Artisan::command('inspire', function () {
 Artisan::command('store:broadcast-fulfillments', function (PublishStoreFulfillments $fulfillments): void {
     $fulfillments->run();
 })->purpose('Broadcast that new store fulfillments are available');
+
+Artisan::command('store:send-customer-whatsapp', function (StoreCustomerWhatsAppNotifications $notifications, WhatsAppService $whatsApp): void {
+    $notifications->sendQueued($whatsApp);
+})->purpose('Send queued WhatsApp status messages to store customers');
