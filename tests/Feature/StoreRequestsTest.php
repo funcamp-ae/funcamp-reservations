@@ -179,6 +179,29 @@ class StoreRequestsTest extends TestCase
         $this->assertSame(3, DB::table('store_fulfillment_alerts')->where('channel', 'customer_wa')->where('status', 'sent')->count());
     }
 
+    public function test_store_access_settings_require_manage_permission_and_save_hours_as_minutes(): void
+    {
+        (require database_path('migrations/2026_12_18_000005_create_store_access_settings_table.php'))->up();
+        $url = route('store-access.settings');
+
+        DB::table('store_access_settings')->insert(['id' => 1, 'before_minutes' => 95, 'after_minutes' => 30]);
+        $this->get($url)->assertOk()->assertSee('name="before_hours"', false)->assertSee('name="after_hours"', false)
+            ->assertSee('value="1.58"', false)->assertSee('value="0.5"', false);
+        $this->actingAs($this->admin(2))->getJson($url)->assertForbidden();
+        $this->putJson($url, ['before_hours' => 1.5, 'after_hours' => 0.5])->assertForbidden();
+
+        $this->actingAs($this->admin(1))->putJson($url, ['before_hours' => -1, 'after_hours' => 1.234])
+            ->assertUnprocessable()->assertJsonValidationErrors(['before_hours', 'after_hours']);
+        $this->put($url, ['before_hours' => 1.58, 'after_hours' => 0.5])->assertRedirect($url);
+        $this->assertDatabaseHas('store_access_settings', ['id' => 1, 'before_minutes' => 95, 'after_minutes' => 30]);
+        $this->put($url, ['before_hours' => 1.5, 'after_hours' => 0.25])
+            ->assertRedirect($url)->assertSessionHas('success');
+        $this->assertDatabaseHas('store_access_settings', ['id' => 1, 'before_minutes' => 90, 'after_minutes' => 15]);
+        $this->put($url, ['before_hours' => 0, 'after_hours' => 0])->assertRedirect($url);
+        $this->assertDatabaseHas('store_access_settings', ['id' => 1, 'before_minutes' => 0, 'after_minutes' => 0]);
+        $this->assertDatabaseCount('store_access_settings', 1);
+    }
+
     private function admin(int $id): User
     {
         return (new User)->forceFill(['id' => $id, 'user_type' => 1, 'is_active' => 1])
