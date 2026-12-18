@@ -69,6 +69,8 @@ class StoreRequestsTest extends TestCase
             ->assertSee('Gold Camp')->assertSee('Test Guest')->assertSee('Firewood')
             ->assertSee('class="store-requests-new-dot"', false)
             ->assertSee('aria-controls="store-order-dialog-1"', false)
+            ->assertSee(__('store_requests.reservation_id'))
+            ->assertSee('<dd><bdi>#41</bdi></dd>', false)
             ->assertSee('guest@example.test')
             ->assertSee('<dd><bdi>15</bdi></dd>', false)
             ->assertSee('data-selected-order="1"', false)
@@ -109,6 +111,11 @@ class StoreRequestsTest extends TestCase
     public function test_legacy_in_transit_orders_can_still_be_delivered(): void
     {
         DB::table('store_fulfillments')->where('store_order_id', 1)->update(['status' => 'in_transit']);
+        $this->get(route('funcamp-catalog.requests', ['status' => 'in_transit']), ['X-Store-Requests-Refresh' => '1'])
+            ->assertOk()
+            ->assertDontSee('class="store-requests-card store-requests-stat" data-status="in_transit"', false)
+            ->assertSee('class="store-requests-status" data-status="in_transit"', false);
+
         $url = route('funcamp-catalog.requests.advance', 1);
         $this->post($url, ['from' => 'in_transit'])->assertSessionHas('success');
         $this->assertDatabaseHas('store_fulfillments', ['store_order_id' => 1, 'status' => 'delivered']);

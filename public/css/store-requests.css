@@ -73,7 +73,7 @@
 
 .store-requests-stats {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
     margin-block-end: 16px;
 }
@@ -91,7 +91,6 @@
     vertical-align: middle;
 }
 .store-requests-stat[data-status="in_progress"] i { color: #9f721c; }
-.store-requests-stat[data-status="in_transit"] i { color: #7965a4; }
 .store-requests-stat[data-status="delivered"] i { color: #2f8058; }
 .store-requests-stat strong { display: block; font-size: 30px; line-height: 1.25; }
 
@@ -194,7 +193,6 @@
 
 @media (max-width: 575px) {
     .store-requests-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .store-requests-stat:first-child { grid-column: span 2; }
     .store-requests-stat strong { font-size: 24px; }
 }
 

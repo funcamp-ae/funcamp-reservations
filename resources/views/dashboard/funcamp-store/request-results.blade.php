@@ -5,7 +5,7 @@
 @endphp
 
 <div class="store-requests-stats" data-store-refresh="stats">
-    @foreach (['total' => 'layer-group', 'new' => 'file-alt', 'in_progress' => 'box', 'in_transit' => 'truck', 'delivered' => 'check-circle'] as $status => $icon)
+    @foreach (['total' => 'layer-group', 'new' => 'file-alt', 'in_progress' => 'box', 'delivered' => 'check-circle'] as $status => $icon)
         <div class="store-requests-card store-requests-stat" data-status="{{ $status }}">
             <i class="fas fa-{{ $icon }}" aria-hidden="true"></i>
             <div>
@@ -101,6 +101,8 @@
                     <dl>
                         <dt>{{ __('store_requests.order_id') }}</dt>
                         <dd><bdi>#{{ $order->id }}</bdi></dd>
+                        <dt>{{ __('store_requests.reservation_id') }}</dt>
+                        <dd><bdi>{{ $order->icamp_order_id ? '#'.$order->icamp_order_id : '—' }}</bdi></dd>
                         <dt>{{ __('store_requests.customer_name') }}</dt>
                         <dd><bdi>{{ $order->customer?->name ?: '—' }}</bdi></dd>
                         <dt>{{ __('store_requests.customer_id') }}</dt>
