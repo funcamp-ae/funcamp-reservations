@@ -9,12 +9,7 @@
         <div class="store-requests-card store-requests-stat" data-status="{{ $status }}">
             <i class="fas fa-{{ $icon }}" aria-hidden="true"></i>
             <div>
-                <span>
-                    {{ __('store_requests.'.$status) }}
-                    @if ($status === 'new' && ($summary['new'] ?? 0) > 0)
-                        <span class="store-requests-new-dot" aria-hidden="true"></span>
-                    @endif
-                </span>
+                <span>{{ __('store_requests.'.$status) }}</span>
                 <strong>{{ number_format($summary[$status] ?? 0) }}</strong>
             </div>
         </div>
@@ -55,17 +50,23 @@
                 <table class="store-requests-table">
                     <thead>
                         <tr>
-                            @foreach (['order', 'camp', 'details', 'amount', 'payment', 'status', 'duration'] as $column)
+                            @foreach (['order', 'camp', 'reservation_details', 'amount', 'payment', 'status', 'duration'] as $column)
                                 <th scope="col">{{ __('store_requests.'.$column) }}</th>
                             @endforeach
                         </tr>
                     </thead>
                     <tbody>
                         @forelse ($orders as $order)
-                            <tr @class(['is-late' => $order->late, 'is-selected' => $order->id === $selected?->id]) data-store-order-row>
+                            <tr @class(['is-late' => $order->late, 'is-selected' => $order->id === $selected?->id]) data-store-order-row="{{ $order->id }}">
                                 <th scope="row">
                                     <a href="{{ route('funcamp-catalog.requests', $filtersOnPage + ['order' => $order->id]) }}"
                                         @if ($order->id === $selected?->id) aria-current="true" @endif>
+                                        @if ($order->display_status === 'new')
+                                            <span data-store-unread="{{ $order->id }}" hidden>
+                                                <span class="store-requests-new-dot" aria-hidden="true"></span>
+                                                <span class="visually-hidden">{{ __('store_requests.unread_order') }}</span>
+                                            </span>
+                                        @endif
                                         <bdi>#{{ $order->id }}</bdi>
                                     </a>
                                 </th>
@@ -144,7 +145,7 @@
         @if ($selected)
             <aside class="store-requests-card store-requests-details" aria-labelledby="store-request-details-title">
                 <header>
-                    <h2 id="store-request-details-title">{{ __('store_requests.details') }}</h2>
+                    <h2 id="store-request-details-title">{{ __('store_requests.reservation_details') }}</h2>
                     <button class="store-requests-control store-requests-print" type="button" data-store-print aria-label="{{ __('store_requests.print') }}">
                         <i class="fas fa-print" aria-hidden="true"></i>
                     </button>

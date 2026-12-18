@@ -27,10 +27,6 @@
         <div class="card-header flex-wrap align-items-center gap-3 py-4">
             @include('dashboard.funcamp-store.tabs', ['activeTab' => $type])
             @can('store.manage')
-                <a class="btn btn-light-success" href="{{ route('store-fulfillment.settings') }}">
-                    <i class="fa fa-whatsapp" aria-hidden="true"></i>
-                    {{ __('store_catalog.notification_settings') }}
-                </a>
                 @if ($ready)
                     <div class="d-flex flex-wrap gap-2">
                         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#store-catalog-create-modal">

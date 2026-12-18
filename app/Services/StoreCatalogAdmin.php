@@ -61,9 +61,7 @@ class StoreCatalogAdmin
             'updated_at' => now(),
         ];
 
-        if (array_key_exists('description', $input)) {
-            $attributes['description'] = $input['description'];
-        }
+        $attributes += array_intersect_key($input, array_flip(['description', 'description_ar', 'description_en']));
 
         $imagePath = null;
         if ($source?->image) {

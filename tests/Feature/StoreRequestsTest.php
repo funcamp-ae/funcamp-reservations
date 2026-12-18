@@ -67,14 +67,19 @@ class StoreRequestsTest extends TestCase
         $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-17 09:00:00', 'UTC'));
 
         $this->get(route('funcamp-catalog.index'))->assertOk()
+            ->assertSee('class="nav store-tabs"', false)
+            ->assertSee('css/store-tabs.css?v=1')
             ->assertSee('href="'.route('funcamp-catalog.requests').'"', false)
-            ->assertSee('class="nav-link " href="'.route('store-access.settings').'"', false);
+            ->assertSee('class="nav-link " href="'.route('store-access.settings').'"', false)
+            ->assertDontSee('href="'.route('store-fulfillment.settings').'"', false);
 
         $url = route('funcamp-catalog.requests', ['date' => '2026-12-17', 'q' => 'gold', 'late' => 1]);
-        $this->get($url)->assertOk()->assertSee('متابعة الطلبات')->assertSee('بدء التجهيز');
+        $this->get($url)->assertOk()->assertSee('css/store-tabs.css?v=1')
+            ->assertSee('متابعة الطلبات')->assertSee('بدء التجهيز');
         $this->get($url, ['X-Store-Requests-Refresh' => '1'])->assertOk()
             ->assertSee('Gold Camp')->assertSee('Test Guest')->assertSee('Firewood')
-            ->assertSee('class="store-requests-new-dot"', false)
+            ->assertSee('id="store-request-details-title">'.__('store_requests.reservation_details'), false)
+            ->assertSeeInOrder(['data-store-order-row="1"', 'data-store-unread="1"', 'class="store-requests-new-dot"'], false)
             ->assertSee('aria-controls="store-order-dialog-1"', false)
             ->assertSee(__('store_requests.reservation_id'))
             ->assertSee('<dd><bdi>#41</bdi></dd>', false)
@@ -91,6 +96,7 @@ class StoreRequestsTest extends TestCase
             ->assertSee('data-selected-order="2"', false)
             ->assertSee('aria-controls="store-order-dialog-2"', false)
             ->assertSee('second@example.test')->assertDontSee('guest@example.test')
+            ->assertDontSee('data-store-unread="2"', false)
             ->assertDontSee('Firewood');
     }
 
@@ -116,6 +122,8 @@ class StoreRequestsTest extends TestCase
         DB::table('store_payments')->where('store_order_id', 1)->update(['refund_status' => null]);
         $this->post($url, ['from' => 'in_progress'])->assertSessionHas('success');
         $this->assertDatabaseHas('store_fulfillments', ['store_order_id' => 1, 'status' => 'delivered']);
+        $this->get(route('funcamp-catalog.requests', ['status' => 'delivered']), ['X-Store-Requests-Refresh' => '1'])
+            ->assertOk()->assertSee('تم التنفيذ')->assertDontSee('تم التسليم');
     }
 
     public function test_legacy_in_transit_orders_can_still_be_delivered(): void
@@ -184,9 +192,11 @@ class StoreRequestsTest extends TestCase
     {
         (require database_path('migrations/2026_12_18_000005_create_store_access_settings_table.php'))->up();
         $url = route('store-access.settings');
+        $this->get(route('store-fulfillment.settings'))->assertRedirect($url);
 
         DB::table('store_access_settings')->insert(['id' => 1, 'before_minutes' => 95, 'after_minutes' => 30]);
         $this->get($url)->assertOk()->assertSee('name="before_hours"', false)->assertSee('name="after_hours"', false)
+            ->assertSee('css/store-tabs.css?v=1')
             ->assertSee('class="nav-link active" href="'.$url.'"', false)
             ->assertSee('value="1.58"', false)->assertSee('value="0.5"', false);
         $this->actingAs($this->admin(2))->getJson($url)->assertForbidden();

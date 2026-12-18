@@ -1,0 +1,23 @@
+.store-tabs {
+    --store-tab-hover: #f4e5d4;
+    --store-tab-active: #f9e8d2;
+    --store-tab-focus: #8b4513;
+    gap: 4px;
+}
+
+[data-bs-theme="dark"] .store-tabs {
+    --store-tab-hover: #422e22;
+    --store-tab-active: #543923;
+    --store-tab-focus: #e7bf96;
+}
+
+.store-tabs .nav-link {
+    padding: 8px 12px;
+    border-radius: 7px;
+    color: var(--bs-card-color, #3f4254);
+    background-color: transparent;
+}
+
+.store-tabs .nav-link:hover { background-color: var(--store-tab-hover); }
+.store-tabs .nav-link[aria-current="page"] { background-color: var(--store-tab-active); }
+.store-tabs .nav-link:focus-visible { outline: 2px solid var(--store-tab-focus); outline-offset: 2px; }

@@ -13,10 +13,6 @@
     margin-block-end: 18px;
 }
 
-.store-requests-nav .nav-link { color: inherit !important; }
-.store-requests-nav .nav-link:hover { background: #f4e5d4; }
-.store-requests-nav .nav-link.active { background: #f9e8d2; }
-
 .store-requests-heading,
 .store-requests-title,
 .store-requests-filters,
@@ -85,7 +81,7 @@
     display: inline-block;
     width: 9px;
     height: 9px;
-    margin-inline-start: 3px;
+    margin-inline-end: 3px;
     border-radius: 50%;
     background: #c62130;
     vertical-align: middle;

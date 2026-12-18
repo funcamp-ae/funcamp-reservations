@@ -62,6 +62,8 @@ class StoreCatalogAdminTest extends TestCase
                 $table->string('name_ar')->nullable();
                 $table->string('name_en')->nullable();
                 $table->text('description')->nullable();
+                $table->text('description_ar')->nullable();
+                $table->text('description_en')->nullable();
                 $table->decimal('unit_price', 19, 4);
                 $table->char('currency', 3);
                 $table->boolean('active');
@@ -176,7 +178,11 @@ class StoreCatalogAdminTest extends TestCase
         $product = ['name' => 'Firewood', 'unit_price' => '30.00', 'active' => '1'];
         $headers = ['Accept' => 'application/json'];
 
-        $this->post($saveUrl, $product + ['stock_change' => '3', 'description' => 'A bundle of dry firewood.'], $headers)
+        $this->post($saveUrl, $product + [
+            'stock_change' => '3',
+            'description_en' => 'A bundle of dry firewood.',
+            'description_ar' => 'حزمة حطب جاف.',
+        ], $headers)
             ->assertOk()
             ->assertExactJson([
                 'message' => __('store_catalog.saved'),
@@ -184,18 +190,20 @@ class StoreCatalogAdminTest extends TestCase
             ]);
 
         $id = DB::table('store_products')->where('name', 'Firewood')->value('id');
-        $this->assertDatabaseHas('store_products', ['id' => $id, 'description' => 'A bundle of dry firewood.']);
+        $this->assertDatabaseHas('store_products', [
+            'id' => $id, 'description_en' => 'A bundle of dry firewood.', 'description_ar' => 'حزمة حطب جاف.',
+        ]);
         $this->get(route('funcamp-catalog.edit', $type + ['id' => $id, 'modal' => 1]))
             ->assertOk()
-            ->assertSee('A bundle of dry firewood.');
+            ->assertSee('A bundle of dry firewood.')->assertSee('حزمة حطب جاف.');
         $updateUrl = route('funcamp-catalog.update', $type + ['id' => $id]);
         $this->post($updateUrl, $product + ['_method' => 'PUT', 'stock_change' => '-1'], $headers)
             ->assertOk();
         $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $id, 'available_quantity' => 2]);
-        $this->assertDatabaseHas('store_products', ['id' => $id, 'description' => 'A bundle of dry firewood.']);
+        $this->assertDatabaseHas('store_products', ['id' => $id, 'description_en' => 'A bundle of dry firewood.']);
 
-        $this->putJson($updateUrl, $product + ['description' => null])->assertOk();
-        $this->assertDatabaseHas('store_products', ['id' => $id, 'description' => null]);
+        $this->putJson($updateUrl, $product + ['description_en' => null])->assertOk();
+        $this->assertDatabaseHas('store_products', ['id' => $id, 'description_en' => null, 'description_ar' => 'حزمة حطب جاف.']);
 
         $this->post($updateUrl, $product + ['_method' => 'PUT', 'stock_change' => '-3'], $headers)
             ->assertUnprocessable()

@@ -107,6 +107,8 @@ class StoreCatalogController extends Controller
             'name' => [$isCopy ? 'nullable' : 'required', 'string', 'max:255'],
             'name_ar' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
+            'description_ar' => ['nullable', 'string', 'max:2000'],
+            'description_en' => ['nullable', 'string', 'max:2000'],
             'unit_price' => [$isCopy ? 'nullable' : 'required', 'regex:/^[0-9]{1,15}(?:\.[0-9]{1,2}0{0,2})?$/D'],
             'active' => ['required', 'boolean'],
             'stock_change' => $type === 'products'
@@ -142,8 +144,10 @@ class StoreCatalogController extends Controller
 
     private function schemaReady(): bool
     {
-        return Schema::hasColumns('store_products', ['name_ar', 'name_en', 'image_url', 'deleted_at', 'description'])
-            && Schema::hasColumns('store_services', ['name_ar', 'name_en', 'image_url', 'deleted_at', 'description'])
+        $columns = ['name_ar', 'name_en', 'image_url', 'deleted_at', 'description', 'description_ar', 'description_en'];
+
+        return Schema::hasColumns('store_products', $columns)
+            && Schema::hasColumns('store_services', $columns)
             && Schema::hasTable('store_product_stock');
     }
 }

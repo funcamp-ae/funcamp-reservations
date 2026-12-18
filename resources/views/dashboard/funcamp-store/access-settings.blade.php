@@ -30,6 +30,8 @@
                 @else
                     <p class="alert alert-warning mb-0" role="status">{{ __('store_access_settings.unavailable') }}</p>
                 @endif
+
+                @include('dashboard.funcamp-store.fulfillment-settings')
             </div>
         </section>
     </div>

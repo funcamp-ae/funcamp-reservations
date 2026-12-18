@@ -3,12 +3,12 @@
 @section('pageTitle', __('store_requests.title'))
 
 @push('css')
-    <link rel="stylesheet" href="{{ asset('css/store-requests.css') }}?v=6">
+    <link rel="stylesheet" href="{{ asset('css/store-requests.css') }}?v=8">
 @endpush
 
 @section('content')
     <div class="container-xxl">
-        <section class="store-requests" aria-labelledby="store-requests-title">
+        <section class="store-requests" aria-labelledby="store-requests-title" data-store-viewer="{{ auth()->id() }}">
             <div class="store-requests-nav">
                 @include('dashboard.funcamp-store.tabs', ['activeTab' => 'requests'])
             </div>
@@ -47,5 +47,5 @@
 @endsection
 
 @push('scripts')
-    <script defer src="{{ asset('js/store-requests.js') }}?v=2"></script>
+    <script defer src="{{ asset('js/store-requests.js') }}?v=3"></script>
 @endpush

@@ -1,4 +1,10 @@
-<nav class="nav nav-pills" aria-label="{{ __('store_catalog.title') }}">
+@once
+    @push('css')
+        <link rel="stylesheet" href="{{ asset('css/store-tabs.css') }}?v=1">
+    @endpush
+@endonce
+
+<nav class="nav store-tabs" aria-label="{{ __('store_catalog.title') }}">
     @foreach (['products', 'services', 'requests'] as $tab)
         <a class="nav-link {{ $activeTab === $tab ? 'active' : '' }}"
             href="{{ $tab === 'requests' ? route('funcamp-catalog.requests') : route('funcamp-catalog.index', ['type' => $tab]) }}"

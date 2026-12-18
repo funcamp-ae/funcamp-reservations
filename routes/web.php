@@ -128,10 +128,10 @@ Route::prefix('funcamp-store/fulfillment')->middleware(['auth', 'admin-lang', 'r
 Route::prefix('funcamp-store/fulfillment')
     ->middleware(['auth', 'admin', 'admin-lang', 'can:store.show', 'can:store.manage'])
     ->name('store-fulfillment.')
-    ->controller(\App\Http\Controllers\Dashboard\StoreFulfillmentSettingsController::class)
+    ->controller(\App\Http\Controllers\Dashboard\StoreAccessSettingsController::class)
     ->group(function () {
-        Route::get('/settings', 'edit')->name('settings');
-        Route::put('/settings', 'update')->name('settings.update');
+        Route::get('/settings', fn () => redirect()->route('store-access.settings'))->name('settings');
+        Route::put('/settings', 'updateRecipients')->name('settings.update');
     });
 Route::middleware(['auth', 'admin', 'admin-lang', 'can:store.show', 'can:store.manage'])
     ->controller(\App\Http\Controllers\Dashboard\StoreAccessSettingsController::class)

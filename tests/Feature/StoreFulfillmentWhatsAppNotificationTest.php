@@ -245,9 +245,9 @@ class StoreFulfillmentWhatsAppNotificationTest extends TestCase
         $request = Request::create(route('store-fulfillment.settings.update'), 'PUT', [
             'whatsapp_recipient_ids' => [(string) $adminId, (string) $employeeId],
         ]);
-        $response = app(\App\Http\Controllers\Dashboard\StoreFulfillmentSettingsController::class)->update($request);
+        $response = app(\App\Http\Controllers\Dashboard\StoreAccessSettingsController::class)->updateRecipients($request);
 
-        $this->assertSame(route('store-fulfillment.settings'), $response->getTargetUrl());
+        $this->assertSame(route('store-access.settings'), $response->getTargetUrl());
         $this->assertEqualsCanonicalizing(
             [$adminId, $employeeId],
             DB::table('store_fulfillment_notification_recipients')->pluck('recipient_id')->map(fn ($id): int => (int) $id)->all()
@@ -260,9 +260,10 @@ class StoreFulfillmentWhatsAppNotificationTest extends TestCase
         $this->createStaff('employee', 'Store Employee', '971502222222');
         View::share('errors', new ViewErrorBag());
 
-        $html = app(\App\Http\Controllers\Dashboard\StoreFulfillmentSettingsController::class)->edit()->render();
-        $route = app('router')->getRoutes()->getByName('store-fulfillment.settings');
+        $html = app(\App\Http\Controllers\Dashboard\StoreAccessSettingsController::class)->edit()->render();
+        $route = app('router')->getRoutes()->getByName('store-fulfillment.settings.update');
 
+        $this->assertStringContainsString(__('store_catalog.notification_settings'), $html);
         $this->assertStringContainsString('Store Admin', $html);
         $this->assertStringContainsString('971501111111', $html);
         $this->assertContains('can:store.manage', $route->gatherMiddleware());
