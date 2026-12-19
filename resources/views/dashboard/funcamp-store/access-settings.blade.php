@@ -25,6 +25,17 @@
                                 @error($field)<div class="invalid-feedback" id="{{ $field }}-error">{{ $message }}</div>@enderror
                             </div>
                         @endforeach
+                        @if ($canSetRentalReturnTime)
+                            <div class="mb-4">
+                                <label class="form-label" for="rental_return_time">{{ __('store_access_settings.rental_return_time') }}</label>
+                                <input class="form-control @error('rental_return_time') is-invalid @enderror" type="time" id="rental_return_time"
+                                    name="rental_return_time" value="{{ old('rental_return_time', $rentalReturnTime) }}"
+                                    aria-describedby="rental-return-time-help @error('rental_return_time') rental-return-time-error @enderror"
+                                    @error('rental_return_time') aria-invalid="true" @enderror>
+                                <p class="form-text" id="rental-return-time-help">{{ __('store_access_settings.rental_return_help') }}</p>
+                                @error('rental_return_time')<div class="invalid-feedback" id="rental-return-time-error">{{ $message }}</div>@enderror
+                            </div>
+                        @endif
                         <button type="submit" class="btn btn-primary">{{ __('store_catalog.save') }}</button>
                     </form>
                 @else
