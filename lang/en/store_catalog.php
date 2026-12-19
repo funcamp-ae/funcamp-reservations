@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'sequence' => 'No.',
     'display_order' => 'Display order',
     'move_up' => 'Move :name up',
     'move_down' => 'Move :name down',

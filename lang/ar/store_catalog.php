@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'sequence' => 'التسلسل',
     'display_order' => 'ترتيب العرض',
     'move_up' => 'نقل :name لأعلى',
     'move_down' => 'نقل :name لأسفل',

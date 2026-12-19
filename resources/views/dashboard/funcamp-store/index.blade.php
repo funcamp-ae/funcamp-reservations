@@ -47,6 +47,7 @@
                     <table class="table align-middle">
                         <thead>
                             <tr>
+                                @if ($type === 'products') <th scope="col">{{ __('store_catalog.sequence') }}</th> @endif
                                 <th>{{ __('store_catalog.name') }}</th>
                                 <th>{{ __('store_catalog.unit_price') }}</th>
                                 @if ($type === 'products') <th>{{ __('store_catalog.stock') }}</th> @endif
@@ -59,6 +60,7 @@
                             @forelse ($items as $item)
                                 @php($itemName = app()->getLocale() === 'ar' ? ($item->name_ar ?: $item->name) : ($item->name_en ?: $item->name))
                                 <tr>
+                                    @if ($type === 'products') <td>{{ $items->firstItem() + $loop->index }}</td> @endif
                                     <td>{{ $itemName }}</td>
                                     <td>
                                         {{ $type === 'services' && (float) $item->unit_price === 0.0
@@ -106,7 +108,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ ($type === 'products' ? 5 : 4) + (auth()->user()?->can('store.manage') ? 1 : 0) }}" class="text-center text-muted">
+                                    <td colspan="{{ ($type === 'products' ? 6 : 4) + (auth()->user()?->can('store.manage') ? 1 : 0) }}" class="text-center text-muted">
                                         {{ __('store_catalog.empty') }}
                                     </td>
                                 </tr>
