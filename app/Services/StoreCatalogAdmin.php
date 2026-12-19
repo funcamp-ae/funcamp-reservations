@@ -55,6 +55,15 @@ class StoreCatalogAdmin
     public function save(string $type, ?int $id, array $input, ?UploadedFile $upload): void
     {
         $table = $this->table($type);
+        $stockField = $id === null ? 'stock_change' : 'stock_quantity';
+        $quantity = null;
+        if ($type === 'products') {
+            $quantity = $input[$stockField] ?? ($id === null ? 0 : null);
+            if ($quantity !== null && ((int) $quantity < 0 || (int) $quantity > 2147483647)) {
+                throw ValidationException::withMessages([$stockField => __('store_catalog.stock_range')]);
+            }
+        }
+
         $source = ($input['mode'] ?? null) === 'copy'
             ? Stock::query()->findOrFail($input['source_stock_id'])
             : null;
@@ -103,7 +112,7 @@ class StoreCatalogAdmin
         }
 
         try {
-            DB::transaction(function () use ($id, $table, $type, $attributes, $input): void {
+            DB::transaction(function () use ($id, $table, $attributes, $quantity): void {
                 if ($id === null) {
                     $id = DB::table($table)->insertGetId($attributes + ['created_at' => now()]);
                     DB::table($table)->where('id', $id)->whereNull('record_order_id')->update(['record_order_id' => $id]);
@@ -113,8 +122,8 @@ class StoreCatalogAdmin
                     DB::table($table)->where('id', $id)->update($attributes);
                 }
 
-                if ($type === 'products') {
-                    $this->adjustStock($id, (int) ($input['stock_change'] ?? 0));
+                if ($quantity !== null) {
+                    $this->setStockQuantity($id, (int) $quantity);
                 }
             }, 3);
         } catch (Throwable $exception) {
@@ -137,14 +146,9 @@ class StoreCatalogAdmin
         abort_if($deleted === 0, 404);
     }
 
-    private function adjustStock(int $id, int $change): void
+    private function setStockQuantity(int $id, int $quantity): void
     {
         $stock = DB::table('store_product_stock')->where('store_product_id', $id)->lockForUpdate()->first();
-        $quantity = (int) ($stock->available_quantity ?? 0) + $change;
-        if ($quantity < 0 || $quantity > 2147483647) {
-            throw ValidationException::withMessages(['stock_change' => __('store_catalog.stock_range')]);
-        }
-
         if ($stock === null) {
             DB::table('store_product_stock')->insert([
                 'store_product_id' => $id,

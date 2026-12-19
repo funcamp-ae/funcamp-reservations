@@ -198,20 +198,26 @@ class StoreCatalogAdminTest extends TestCase
         ]);
         $this->get(route('funcamp-catalog.edit', $type + ['id' => $id, 'modal' => 1]))
             ->assertOk()
-            ->assertSee('A bundle of dry firewood.')->assertSee('حزمة حطب جاف.');
+            ->assertSee('A bundle of dry firewood.')->assertSee('حزمة حطب جاف.')
+            ->assertSeeInOrder(['name="stock_quantity"', 'value="3"', 'name="original_stock_quantity"'], false);
         $updateUrl = route('funcamp-catalog.update', $type + ['id' => $id]);
-        $this->post($updateUrl, $product + ['_method' => 'PUT', 'stock_change' => '-1'], $headers)
+        $this->post($updateUrl, $product + ['_method' => 'PUT', 'stock_quantity' => '2', 'original_stock_quantity' => '3'], $headers)
             ->assertOk();
         $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $id, 'available_quantity' => 2]);
         $this->assertDatabaseHas('store_products', ['id' => $id, 'description_en' => 'A bundle of dry firewood.']);
 
-        $this->putJson($updateUrl, $product + ['description_en' => null])->assertOk();
+        DB::table('store_product_stock')->where('store_product_id', $id)->update(['available_quantity' => 1]);
+        $this->putJson($updateUrl, $product + ['description_en' => null, 'stock_quantity' => 2, 'original_stock_quantity' => 2])->assertOk();
         $this->assertDatabaseHas('store_products', ['id' => $id, 'description_en' => null, 'description_ar' => 'حزمة حطب جاف.']);
+        $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $id, 'available_quantity' => 1]);
 
-        $this->post($updateUrl, $product + ['_method' => 'PUT', 'stock_change' => '-3'], $headers)
+        $this->post($updateUrl, $product + ['_method' => 'PUT', 'stock_quantity' => '-3'], $headers)
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('stock_change');
-        $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $id, 'available_quantity' => 2]);
+            ->assertJsonValidationErrors('stock_quantity');
+        $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $id, 'available_quantity' => 1]);
+
+        $this->putJson($updateUrl, $product + ['stock_quantity' => 0, 'original_stock_quantity' => 1])->assertOk();
+        $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $id, 'available_quantity' => 0]);
     }
 
     public function test_catalog_accepts_images_up_to_twenty_megabytes(): void
@@ -312,7 +318,7 @@ class StoreCatalogAdminTest extends TestCase
             ->assertSee('id="store-catalog-form"', false);
     }
 
-    public function test_stock_adjustments_use_the_current_quantity_and_roll_back_overdraws(): void
+    public function test_stock_quantity_replaces_available_stock_and_rejects_negative_values(): void
     {
         $catalog = app(StoreCatalogAdmin::class);
         $product = ['name' => 'Firewood', 'unit_price' => '30.00', 'active' => true];
@@ -320,14 +326,14 @@ class StoreCatalogAdminTest extends TestCase
         $id = DB::table('store_products')->value('id');
         DB::table('store_product_stock')->where('store_product_id', $id)->update(['available_quantity' => 4]);
 
-        $catalog->save('products', $id, $product + ['stock_change' => -2], null);
+        $catalog->save('products', $id, $product + ['stock_quantity' => 2], null);
         $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $id, 'available_quantity' => 2]);
 
         try {
-            $catalog->save('products', $id, array_replace($product, ['unit_price' => '45.00', 'stock_change' => -3]), null);
-            $this->fail('An overdraw should be rejected.');
+            $catalog->save('products', $id, array_replace($product, ['unit_price' => '45.00', 'stock_quantity' => -3]), null);
+            $this->fail('A negative stock quantity should be rejected.');
         } catch (ValidationException $exception) {
-            $this->assertArrayHasKey('stock_change', $exception->errors());
+            $this->assertArrayHasKey('stock_quantity', $exception->errors());
         }
 
         $this->assertDatabaseHas('store_products', ['id' => $id, 'unit_price' => 30]);

@@ -44,11 +44,16 @@
         @if ($type === 'services') <p class="form-text">{{ __('store_catalog.free_help') }}</p> @endif
     </div>
     @if ($type === 'products')
+        @php($stockField = $item ? 'stock_quantity' : 'stock_change')
+        @php($availableQuantity = $item->available_quantity ?? 0)
         <div class="mb-4">
-            <label for="{{ $fieldPrefix }}-stock_change" class="form-label">{{ __($item ? 'store_catalog.stock_adjustment' : 'store_catalog.initial_stock') }}</label>
-            <input id="{{ $fieldPrefix }}-stock_change" name="stock_change" class="form-control" type="number" step="1"
-                @if (!$item) min="0" @endif value="{{ $restoreOldInput ? old('stock_change', '0') : '0' }}">
-            @if ($item) <p class="form-text">{{ __('store_catalog.adjustment_help', ['stock' => $item->available_quantity ?? 0]) }}</p> @endif
+            <label for="{{ $fieldPrefix }}-{{ $stockField }}" class="form-label">{{ __($item ? 'store_catalog.stock_adjustment' : 'store_catalog.initial_stock') }}</label>
+            <input id="{{ $fieldPrefix }}-{{ $stockField }}" name="{{ $stockField }}" class="form-control" type="number" step="1" min="0" max="2147483647"
+                value="{{ $restoreOldInput ? old($stockField, $availableQuantity) : $availableQuantity }}">
+            @if ($item)
+                <input type="hidden" name="original_stock_quantity" value="{{ $restoreOldInput ? old('original_stock_quantity', $availableQuantity) : $availableQuantity }}">
+                <p class="form-text">{{ __('store_catalog.adjustment_help') }}</p>
+            @endif
         </div>
     @endif
     <div class="mb-4">

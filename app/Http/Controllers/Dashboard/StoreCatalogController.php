@@ -111,11 +111,16 @@ class StoreCatalogController extends Controller
             'description_en' => ['nullable', 'string', 'max:2000'],
             'unit_price' => [$isCopy ? 'nullable' : 'required', 'regex:/^[0-9]{1,15}(?:\.[0-9]{1,2}0{0,2})?$/D'],
             'active' => ['required', 'boolean'],
-            'stock_change' => $type === 'products'
-                ? ['nullable', 'integer', $id === null ? 'min:0' : 'min:-2147483647', 'max:2147483647']
-                : ['prohibited'],
+            'stock_change' => $canCopy ? ['nullable', 'integer', 'min:0', 'max:2147483647'] : ['prohibited'],
+            'stock_quantity' => $type === 'products' && $id !== null ? ['nullable', 'integer', 'min:0', 'max:2147483647'] : ['prohibited'],
+            'original_stock_quantity' => $type === 'products' && $id !== null ? ['nullable', 'integer', 'min:0', 'max:2147483647'] : ['prohibited'],
             'image' => ['nullable', 'image', 'mimes:jpeg,png,webp', 'max:20480'],
         ]);
+
+        if (isset($input['stock_quantity'], $input['original_stock_quantity'])
+            && (int) $input['stock_quantity'] === (int) $input['original_stock_quantity']) {
+            unset($input['stock_quantity']);
+        }
 
         $catalog->save($type, $id, $input, $request->file('image'));
 
