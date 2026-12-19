@@ -114,7 +114,7 @@ class StoreCatalogController extends Controller
             'stock_change' => $type === 'products'
                 ? ['nullable', 'integer', $id === null ? 'min:0' : 'min:-2147483647', 'max:2147483647']
                 : ['prohibited'],
-            'image' => ['nullable', 'image', 'mimes:jpeg,png,webp', 'max:5120'],
+            'image' => ['nullable', 'image', 'mimes:jpeg,png,webp', 'max:20480'],
         ]);
 
         $catalog->save($type, $id, $input, $request->file('image'));

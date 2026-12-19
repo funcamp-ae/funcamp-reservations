@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Services\StoreCatalogAdmin;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -210,6 +212,25 @@ class StoreCatalogAdminTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors('stock_change');
         $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $id, 'available_quantity' => 2]);
+    }
+
+    public function test_catalog_accepts_images_up_to_twenty_megabytes(): void
+    {
+        $this->withoutMiddleware();
+        Storage::fake('public');
+
+        $url = route('funcamp-catalog.save', ['type' => 'products']);
+        $product = ['name' => 'Firewood', 'unit_price' => '30.00', 'active' => '1'];
+        $headers = ['Accept' => 'application/json'];
+        $image = UploadedFile::fake()->create('firewood.jpg', 20480, 'image/jpeg');
+
+        $this->post($url, $product + ['image' => $image], $headers)->assertOk();
+        Storage::disk('public')->assertExists('funcamp-store/catalog/'.$image->hashName());
+
+        $oversized = UploadedFile::fake()->create('large.jpg', 20481, 'image/jpeg');
+        $this->post($url, $product + ['image' => $oversized], $headers)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('image');
     }
 
     public function test_catalog_endpoint_returns_products_and_services_with_separate_pages(): void
