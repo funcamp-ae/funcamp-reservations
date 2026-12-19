@@ -33,6 +33,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('payments:check-status')->everyMinute();
         $schedule->command('store:broadcast-fulfillments')->everyMinute()->withoutOverlapping(5);
         $schedule->command('store:send-customer-whatsapp')->everyMinute()->withoutOverlapping(20)->runInBackground();
+        $schedule->command('store:restore-rental-stock')->everyMinute()->withoutOverlapping(20);
 
 
         $schedule->command('survey:send-emails')

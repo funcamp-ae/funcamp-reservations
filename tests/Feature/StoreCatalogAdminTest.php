@@ -60,7 +60,7 @@ class StoreCatalogAdminTest extends TestCase
         });
 
         foreach (['store_products', 'store_services'] as $name) {
-            Schema::create($name, function (Blueprint $table): void {
+            Schema::create($name, function (Blueprint $table) use ($name): void {
                 $table->id();
                 $table->string('name');
                 $table->string('name_ar')->nullable();
@@ -72,6 +72,9 @@ class StoreCatalogAdminTest extends TestCase
                 $table->decimal('unit_price', 19, 4);
                 $table->char('currency', 3);
                 $table->boolean('active');
+                if ($name === 'store_products') {
+                    $table->boolean('is_rentable')->default(false);
+                }
                 $table->string('image_url')->nullable();
                 $table->timestamps();
             });
@@ -185,6 +188,7 @@ class StoreCatalogAdminTest extends TestCase
 
         $this->post($saveUrl, $product + [
             'stock_change' => '3',
+            'is_rentable' => '1',
             'description_en' => 'A bundle of dry firewood.',
             'description_ar' => 'حزمة حطب جاف.',
         ], $headers)
@@ -196,11 +200,12 @@ class StoreCatalogAdminTest extends TestCase
 
         $id = DB::table('store_products')->where('name', 'Firewood')->value('id');
         $this->assertDatabaseHas('store_products', [
-            'id' => $id, 'description_en' => 'A bundle of dry firewood.', 'description_ar' => 'حزمة حطب جاف.',
+            'id' => $id, 'description_en' => 'A bundle of dry firewood.', 'description_ar' => 'حزمة حطب جاف.', 'is_rentable' => true,
         ]);
         $this->get(route('funcamp-catalog.edit', $type + ['id' => $id, 'modal' => 1]))
             ->assertOk()
             ->assertSee('A bundle of dry firewood.')->assertSee('حزمة حطب جاف.')
+            ->assertSeeInOrder(['name="is_rentable"', 'value="1"', 'checked'], false)
             ->assertSeeInOrder(['name="stock_quantity"', 'value="3"', 'name="original_stock_quantity"'], false);
         $updateUrl = route('funcamp-catalog.update', $type + ['id' => $id]);
         $this->post($updateUrl, $product + ['_method' => 'PUT', 'stock_quantity' => '2', 'original_stock_quantity' => '3'], $headers)
@@ -218,8 +223,9 @@ class StoreCatalogAdminTest extends TestCase
             ->assertJsonValidationErrors('stock_quantity');
         $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $id, 'available_quantity' => 1]);
 
-        $this->putJson($updateUrl, $product + ['stock_quantity' => 0, 'original_stock_quantity' => 1])->assertOk();
+        $this->putJson($updateUrl, $product + ['stock_quantity' => 0, 'original_stock_quantity' => 1, 'is_rentable' => false])->assertOk();
         $this->assertDatabaseHas('store_product_stock', ['store_product_id' => $id, 'available_quantity' => 0]);
+        $this->assertDatabaseHas('store_products', ['id' => $id, 'is_rentable' => false]);
     }
 
     public function test_catalog_accepts_images_up_to_twenty_megabytes(): void

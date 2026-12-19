@@ -54,6 +54,7 @@ return [
     'description_en' => 'English description',
     'unit_price' => 'Unit price',
     'stock' => 'Available stock',
+    'rentable' => 'Rentable',
     'active' => 'Active in the store',
     'free' => 'Free',
     'free_help' => 'Enter 0.00 for a free service.',

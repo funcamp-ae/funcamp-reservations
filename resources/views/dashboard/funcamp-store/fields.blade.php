@@ -55,6 +55,12 @@
                 <p class="form-text">{{ __('store_catalog.adjustment_help') }}</p>
             @endif
         </div>
+        <div class="form-check mb-4">
+            <input type="hidden" name="is_rentable" value="0">
+            <input id="{{ $fieldPrefix }}-is_rentable" name="is_rentable" class="form-check-input" type="checkbox" value="1"
+                @checked($restoreOldInput ? old('is_rentable', $item->is_rentable ?? false) : ($item->is_rentable ?? false))>
+            <label for="{{ $fieldPrefix }}-is_rentable" class="form-check-label">{{ __('store_catalog.rentable') }}</label>
+        </div>
     @endif
     <div class="mb-4">
         <label for="{{ $fieldPrefix }}-image" class="form-label">{{ __('store_catalog.image') }}</label>

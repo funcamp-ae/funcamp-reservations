@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\RestoreStoreRentalStock;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Tests\TestCase;
 
 class StoreRequestsTest extends TestCase
@@ -35,7 +38,7 @@ class StoreRequestsTest extends TestCase
             item_type TEXT, item_id INTEGER, item_name_snapshot TEXT, quantity INTEGER)');
         DB::statement('CREATE TABLE store_fulfillments (id INTEGER PRIMARY KEY, store_order_id INTEGER UNIQUE,
             status TEXT, created_at DATETIME, updated_at DATETIME)');
-        DB::statement('CREATE TABLE orders (id INTEGER PRIMARY KEY, date DATE)');
+        DB::statement('CREATE TABLE orders (id INTEGER PRIMARY KEY, date DATE, time_from TIME, time_to TIME)');
         DB::statement('CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, phone TEXT, email TEXT)');
         DB::statement('CREATE TABLE services (id INTEGER PRIMARY KEY, name TEXT)');
         DB::statement('CREATE TABLE order_service (order_id INTEGER, service_id INTEGER, price DECIMAL)');
@@ -190,7 +193,7 @@ class StoreRequestsTest extends TestCase
 
     public function test_store_access_settings_require_manage_permission_and_save_hours_as_minutes(): void
     {
-        (require database_path('migrations/2026_12_18_000005_create_store_access_settings_table.php'))->up();
+        $this->migrateRentalStock();
         $url = route('store-access.settings');
         $this->get(route('store-fulfillment.settings'))->assertRedirect($url);
 
@@ -206,14 +209,72 @@ class StoreRequestsTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors(['before_hours', 'after_hours']);
         $this->put($url, ['before_hours' => 1.58, 'after_hours' => 0.5])->assertRedirect($url);
         $this->assertDatabaseHas('store_access_settings', ['id' => 1, 'before_minutes' => 95, 'after_minutes' => 30]);
-        $this->put($url, ['before_hours' => 1.5, 'after_hours' => 0.25])
+        $this->put($url, ['before_hours' => 1.5, 'after_hours' => 0.25, 'rental_return_time' => '23:00'])
             ->assertRedirect($url)->assertSessionHas('success');
         $this->get($url)->assertOk()->assertSee(__('store_access_settings.saved'))
+            ->assertSeeInOrder(['name="rental_return_time"', 'value="23:00"'], false)
             ->assertDontSee('class="alert alert-success"', false);
         $this->assertDatabaseHas('store_access_settings', ['id' => 1, 'before_minutes' => 90, 'after_minutes' => 15]);
         $this->put($url, ['before_hours' => 0, 'after_hours' => 0])->assertRedirect($url);
-        $this->assertDatabaseHas('store_access_settings', ['id' => 1, 'before_minutes' => 0, 'after_minutes' => 0]);
+        $this->assertDatabaseHas('store_access_settings', ['id' => 1, 'before_minutes' => 0, 'after_minutes' => 0, 'rental_return_time' => '23:00']);
+        $this->put($url, ['before_hours' => 0, 'after_hours' => 0, 'rental_return_time' => ''])->assertRedirect($url);
+        $this->assertDatabaseHas('store_access_settings', ['id' => 1, 'rental_return_time' => null]);
         $this->assertDatabaseCount('store_access_settings', 1);
+    }
+
+    public function test_rental_stock_is_returned_at_the_daily_time_once_per_line_after_the_booking_ends(): void
+    {
+        $this->migrateRentalStock();
+        DB::table('store_access_settings')->insert(['id' => 1, 'rental_return_time' => '23:00:00']);
+        DB::table('orders')->where('id', 41)->update(['time_from' => '16:00:00', 'time_to' => '21:00:00']);
+        DB::table('orders')->insert(['id' => 42, 'date' => '2026-12-18', 'time_from' => '22:00:00', 'time_to' => '02:00:00']);
+        DB::table('store_orders')->insert(['id' => 3, 'icamp_order_id' => 42, 'status' => 'confirmed']);
+        DB::table('store_fulfillments')->where('store_order_id', 1)->update(['status' => 'delivered', 'updated_at' => '2026-12-18 18:00:00']);
+        DB::table('store_fulfillments')->insert([
+            ['store_order_id' => 2, 'status' => 'new', 'updated_at' => '2026-12-18 18:00:00'],
+            ['store_order_id' => 3, 'status' => 'delivered', 'updated_at' => '2026-12-18 18:30:00'],
+        ]);
+        DB::table('store_order_lines')->where('id', 1)->update(['is_rentable_snapshot' => true]);
+        DB::table('store_order_lines')->insert([
+            ['id' => 2, 'store_order_id' => 1, 'item_type' => 'product', 'item_id' => 9, 'quantity' => 5, 'is_rentable_snapshot' => false],
+            ['id' => 3, 'store_order_id' => 2, 'item_type' => 'product', 'item_id' => 9, 'quantity' => 4, 'is_rentable_snapshot' => true],
+            ['id' => 4, 'store_order_id' => 3, 'item_type' => 'product', 'item_id' => 9, 'quantity' => 3, 'is_rentable_snapshot' => true],
+        ]);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-18 22:59:00', 'Asia/Dubai'));
+        $this->artisan('store:restore-rental-stock')->assertSuccessful();
+        $this->assertDatabaseCount('store_rental_return_runs', 0);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-18 23:04:00', 'Asia/Dubai'));
+        $job = app(RestoreStoreRentalStock::class);
+        try {
+            $job->handle();
+            $this->fail('A missing stock row must stop the return.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('store order line 1', $exception->getMessage());
+        }
+        $this->assertDatabaseCount('store_rental_return_runs', 0);
+        $this->assertDatabaseCount('store_rental_returns', 0);
+
+        DB::table('store_product_stock')->insert(['store_product_id' => 9, 'available_quantity' => 4]);
+        $this->artisan('store:restore-rental-stock')->assertSuccessful();
+        $this->artisan('store:restore-rental-stock')->assertSuccessful();
+        $this->assertDatabaseHas('store_rental_return_runs', ['run_date' => '2026-12-18', 'restored_lines' => 1, 'restored_units' => 2]);
+        $this->assertDatabaseHas('store_product_stock', ['store_product_id' => 9, 'available_quantity' => 6]);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-19 23:00:00', 'Asia/Dubai'));
+        $this->artisan('store:restore-rental-stock')->assertSuccessful();
+        $this->assertDatabaseHas('store_rental_returns', ['store_order_line_id' => 4, 'run_date' => '2026-12-19']);
+        $this->assertDatabaseCount('store_rental_returns', 2);
+        $this->assertDatabaseHas('store_product_stock', ['store_product_id' => 9, 'available_quantity' => 9]);
+    }
+
+    private function migrateRentalStock(): void
+    {
+        DB::statement('CREATE TABLE store_products (id INTEGER PRIMARY KEY)');
+        DB::statement('CREATE TABLE store_product_stock (store_product_id INTEGER PRIMARY KEY, available_quantity INTEGER, updated_at DATETIME)');
+        (require database_path('migrations/2026_12_18_000005_create_store_access_settings_table.php'))->up();
+        (require database_path('migrations/2026_12_19_000001_add_store_rental_stock_returns.php'))->up();
     }
 
     private function admin(int $id): User

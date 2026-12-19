@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\RestoreStoreRentalStock;
 use App\Services\PublishStoreFulfillments;
 use App\Services\StoreCustomerWhatsAppNotifications;
 use App\Services\WhatsAppService;
@@ -28,3 +29,7 @@ Artisan::command('store:broadcast-fulfillments', function (PublishStoreFulfillme
 Artisan::command('store:send-customer-whatsapp', function (StoreCustomerWhatsAppNotifications $notifications, WhatsAppService $whatsApp): void {
     $notifications->sendQueued($whatsApp);
 })->purpose('Send queued WhatsApp status messages to store customers');
+
+Artisan::command('store:restore-rental-stock', function (RestoreStoreRentalStock $job): void {
+    $job->handle();
+})->purpose('Return completed rentals to stock at the configured daily time');

@@ -25,6 +25,8 @@ final class StoreAccessSettingsController extends Controller
 
         return view('dashboard.funcamp-store.access-settings', [
             'available' => $available,
+            'canSetRentalReturnTime' => $available && Schema::hasColumn('store_access_settings', 'rental_return_time'),
+            'rentalReturnTime' => substr($settings->rental_return_time ?? '', 0, 5),
             'hours' => [
                 'before_hours' => round(($settings->before_minutes ?? 0) / self::MINUTES_PER_HOUR, 2),
                 'after_hours' => round(($settings->after_minutes ?? 0) / self::MINUTES_PER_HOUR, 2),
@@ -40,20 +42,27 @@ final class StoreAccessSettingsController extends Controller
     public function update(Request $request): RedirectResponse
     {
         abort_unless(Schema::hasTable('store_access_settings'), 503);
+        $hasRentalReturnTime = Schema::hasColumn('store_access_settings', 'rental_return_time');
         $rules = ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:'.(self::MAX_MINUTES / self::MINUTES_PER_HOUR)];
         $settings = $request->validate([
             'before_hours' => $rules,
             'after_hours' => $rules,
+            'rental_return_time' => $hasRentalReturnTime
+                ? ['sometimes', 'nullable', 'date_format:H:i'] : ['prohibited'],
         ], [], [
             'before_hours' => __('store_access_settings.before_hours'),
             'after_hours' => __('store_access_settings.after_hours'),
         ]);
 
-        DB::table('store_access_settings')->upsert([[
-            'id' => 1,
+        $attributes = [
             'before_minutes' => (int) round($settings['before_hours'] * self::MINUTES_PER_HOUR),
             'after_minutes' => (int) round($settings['after_hours'] * self::MINUTES_PER_HOUR),
-        ]], ['id'], ['before_minutes', 'after_minutes']);
+        ];
+        if ($hasRentalReturnTime && array_key_exists('rental_return_time', $settings)) {
+            $attributes['rental_return_time'] = $settings['rental_return_time'];
+        }
+
+        DB::table('store_access_settings')->upsert([['id' => 1] + $attributes], ['id'], array_keys($attributes));
 
         return redirect()->route('store-access.settings')->with('success', __('store_access_settings.saved'));
     }

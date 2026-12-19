@@ -122,6 +122,9 @@ class StoreCatalogAdmin
         ];
 
         $attributes += array_intersect_key($input, array_flip(['description', 'description_ar', 'description_en']));
+        if ($type === 'products' && isset($input['is_rentable'])) {
+            $attributes['is_rentable'] = (bool) $input['is_rentable'];
+        }
 
         $imagePath = null;
         if ($source?->image) {

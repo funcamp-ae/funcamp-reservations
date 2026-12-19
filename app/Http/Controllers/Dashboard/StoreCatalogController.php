@@ -111,6 +111,7 @@ class StoreCatalogController extends Controller
             'description_en' => ['nullable', 'string', 'max:2000'],
             'unit_price' => [$isCopy ? 'nullable' : 'required', 'regex:/^[0-9]{1,15}(?:\.[0-9]{1,2}0{0,2})?$/D'],
             'active' => ['required', 'boolean'],
+            'is_rentable' => $type === 'products' ? ['sometimes', 'required', 'boolean'] : ['prohibited'],
             'stock_change' => $canCopy ? ['nullable', 'integer', 'min:0', 'max:2147483647'] : ['prohibited'],
             'stock_quantity' => $type === 'products' && $id !== null ? ['nullable', 'integer', 'min:0', 'max:2147483647'] : ['prohibited'],
             'original_stock_quantity' => $type === 'products' && $id !== null ? ['nullable', 'integer', 'min:0', 'max:2147483647'] : ['prohibited'],
@@ -174,7 +175,7 @@ class StoreCatalogController extends Controller
     {
         $columns = ['name_ar', 'name_en', 'image_url', 'deleted_at', 'description', 'description_ar', 'description_en', 'record_order_id'];
 
-        return Schema::hasColumns('store_products', $columns)
+        return Schema::hasColumns('store_products', [...$columns, 'is_rentable'])
             && Schema::hasColumns('store_services', $columns)
             && Schema::hasTable('store_product_stock');
     }
