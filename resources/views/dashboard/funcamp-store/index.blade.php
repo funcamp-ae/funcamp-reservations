@@ -59,8 +59,9 @@
                         <tbody>
                             @forelse ($items as $item)
                                 @php($itemName = app()->getLocale() === 'ar' ? ($item->name_ar ?: $item->name) : ($item->name_en ?: $item->name))
+                                @php($position = $items->firstItem() + $loop->index)
                                 <tr>
-                                    @if ($type === 'products') <td>{{ $items->firstItem() + $loop->index }}</td> @endif
+                                    @if ($type === 'products') <td>{{ $position }}</td> @endif
                                     <td>{{ $itemName }}</td>
                                     <td>
                                         {{ $type === 'services' && (float) $item->unit_price === 0.0
@@ -69,11 +70,21 @@
                                     </td>
                                     @if ($type === 'products') <td>{{ $item->available_quantity ?? 0 }}</td> @endif
                                     <td>{{ $item->active ? __('store_catalog.enabled') : __('store_catalog.disabled') }}</td>
-                                    <td>
-                                        <span>{{ $item->record_order_id ?? $item->id }}</span>
+                                    <td class="text-nowrap">
                                         @can('store.manage')
-                                            <form class="d-inline-flex gap-1" method="POST"
-                                                action="{{ route('funcamp-catalog.move', ['type' => $type, 'id' => $item->id, $type.'_page' => $items->currentPage()]) }}">
+                                            @php($moveUrl = route('funcamp-catalog.move', ['type' => $type, 'id' => $item->id, $type.'_page' => $items->currentPage()]))
+                                            <form class="d-inline-flex gap-1 align-middle" method="POST" action="{{ $moveUrl }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <input type="number" name="position" class="form-control form-control-sm w-70px"
+                                                    min="1" step="1" value="{{ $position }}" required
+                                                    aria-label="{{ __('store_catalog.position_for', ['name' => $itemName]) }}">
+                                                <button type="submit" class="btn btn-sm btn-light btn-icon"
+                                                    aria-label="{{ __('store_catalog.save_order') }}" title="{{ __('store_catalog.save_order') }}">
+                                                    <i class="fas fa-check" aria-hidden="true"></i>
+                                                </button>
+                                            </form>
+                                            <form class="d-inline-flex gap-1 align-middle" method="POST" action="{{ $moveUrl }}">
                                                 @csrf
                                                 @method('PATCH')
                                                 <button type="submit" name="direction" value="up" class="btn btn-sm btn-light btn-icon"
@@ -87,6 +98,8 @@
                                                     <i class="fas fa-arrow-down" aria-hidden="true"></i>
                                                 </button>
                                             </form>
+                                        @else
+                                            {{ $position }}
                                         @endcan
                                     </td>
                                     @can('store.manage')

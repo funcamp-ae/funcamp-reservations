@@ -140,11 +140,16 @@ class StoreCatalogController extends Controller
     {
         abort_unless($this->schemaReady(), 503);
         $pageKey = $type.'_page';
-        $input = $request->validate(['direction' => ['required', Rule::in(['up', 'down'])], $pageKey => ['sometimes', 'integer', 'min:1']]);
+        $input = $request->validate([
+            'direction' => ['required_without:position', 'prohibits:position', Rule::in(['up', 'down'])],
+            'position' => ['required_without:direction', 'integer', 'min:1'],
+            $pageKey => ['sometimes', 'integer', 'min:1'],
+        ]);
+        $destination = $input['direction'] ?? (int) $input['position'];
         $response = redirect()->route('funcamp-catalog.index', ['type' => $type, $pageKey => $input[$pageKey] ?? 1]);
 
         try {
-            if ($catalog->move($type, $id, $input['direction'])) {
+            if ($catalog->move($type, $id, $destination)) {
                 $response->with('success', __('store_catalog.order_updated'));
             }
         } catch (LockTimeoutException) {

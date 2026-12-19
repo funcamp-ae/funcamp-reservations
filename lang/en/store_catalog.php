@@ -3,6 +3,9 @@
 return [
     'sequence' => 'No.',
     'display_order' => 'Display order',
+    'position_for' => 'Display position for :name',
+    'save_order' => 'Save display position',
+    'position_range' => 'Enter a display position from 1 to :count.',
     'move_up' => 'Move :name up',
     'move_down' => 'Move :name down',
     'order_updated' => 'Display order updated.',

@@ -3,6 +3,9 @@
 return [
     'sequence' => 'التسلسل',
     'display_order' => 'ترتيب العرض',
+    'position_for' => 'ترتيب عرض :name',
+    'save_order' => 'حفظ ترتيب العرض',
+    'position_range' => 'أدخل ترتيبًا بين 1 و:count.',
     'move_up' => 'نقل :name لأعلى',
     'move_down' => 'نقل :name لأسفل',
     'order_updated' => 'تم تحديث ترتيب العرض.',

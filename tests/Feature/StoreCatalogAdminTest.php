@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use App\Services\StoreCatalogAdmin;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -295,6 +297,7 @@ class StoreCatalogAdminTest extends TestCase
     {
         $this->withoutMiddleware();
         $this->withViewErrors([]);
+        Gate::define('store.manage', static fn (?User $user): bool => true);
         app(StoreCatalogAdmin::class)->save('products', null, [
             'name' => 'Firewood',
             'unit_price' => '30.00',
@@ -304,7 +307,30 @@ class StoreCatalogAdminTest extends TestCase
         $this->get(route('funcamp-catalog.index', ['type' => 'products']))
             ->assertOk()
             ->assertSee('Firewood')
+            ->assertSeeInOrder(['name="position"', 'value="1"'], false)
             ->assertDontSee(__('store_catalog.loading'));
+    }
+
+    public function test_catalog_can_move_an_item_directly_to_a_position_on_another_page(): void
+    {
+        $this->withoutMiddleware();
+        $catalog = app(StoreCatalogAdmin::class);
+        foreach (range(1, 26) as $number) {
+            $catalog->save('products', null, ['name' => 'Product '.$number, 'unit_price' => '10.00', 'active' => true], null);
+        }
+        DB::table('store_products')->where('id', 26)->update(['record_order_id' => 192]);
+
+        $route = route('funcamp-catalog.move', ['type' => 'products', 'id' => 26]);
+        $this->patch($route, ['position' => 2])->assertRedirect()->assertSessionHas('success');
+        $this->getJson(route('funcamp-catalog.index'))->assertOk()
+            ->assertJsonPath('products.items.0.name', 'Product 1')
+            ->assertJsonPath('products.items.1.name', 'Product 26')
+            ->assertJsonPath('products.items.2.name', 'Product 2');
+        $this->getJson(route('funcamp-catalog.index', ['products_page' => 2]))->assertOk()
+            ->assertJsonPath('products.items.0.name', 'Product 25');
+
+        $this->patchJson($route, ['position' => 27])->assertUnprocessable()->assertJsonValidationErrors('position');
+        $this->assertDatabaseHas('store_products', ['id' => 26, 'record_order_id' => 2]);
     }
 
     public function test_modal_endpoints_return_only_the_catalog_form(): void

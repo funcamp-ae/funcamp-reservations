@@ -23,29 +23,53 @@ class StoreCatalogAdmin
                 ->addSelect('stock.available_quantity');
         }
 
-        return $items->orderByRaw("COALESCE({$table}.record_order_id, {$table}.id)");
+        return $items->orderByRaw("COALESCE({$table}.record_order_id, {$table}.id)")->orderBy($table.'.id');
     }
 
-    public function move(string $type, int $id, string $direction): bool
+    public function move(string $type, int $id, string|int $destination): bool
     {
         $table = $this->table($type);
 
-        return Cache::lock("store-catalog-order:{$type}", 10)->block(5, function () use ($table, $id, $direction): bool {
-            $items = DB::table($table)->whereNull('deleted_at');
-            $item = (clone $items)->find($id);
-            abort_if($item === null, 404);
+        return Cache::lock("store-catalog-order:{$type}", 10)->block(5, function () use ($table, $id, $destination): bool {
+            $positions = DB::table($table)->whereNull('deleted_at')
+                ->orderByRaw('COALESCE(record_order_id, id)')->orderBy('id')
+                ->pluck('record_order_id', 'id')->all();
+            $ids = array_keys($positions);
+            $current = array_search($id, $ids, true);
+            abort_if($current === false, 404);
 
-            $position = $item->record_order_id ?? $item->id;
-            $up = $direction === 'up';
-            $neighbor = $items->whereRaw('COALESCE(record_order_id, id) '.($up ? '<' : '>').' ?', [$position])
-                ->orderByRaw('COALESCE(record_order_id, id) '.($up ? 'DESC' : 'ASC'))->first();
-            if ($neighbor === null) {
+            $target = match ($destination) {
+                'up' => $current - 1,
+                'down' => $current + 1,
+                default => $destination - 1,
+            };
+            if (is_int($destination) && ($target < 0 || $target >= count($ids))) {
+                throw ValidationException::withMessages(['position' => __('store_catalog.position_range', ['count' => count($ids)])]);
+            }
+            if (! isset($ids[$target]) || $target === $current) {
                 return false;
             }
 
+            array_splice($ids, $current, 1);
+            array_splice($ids, $target, 0, [$id]);
+
+            $cases = [];
+            $bindings = [];
+            $changedIds = [];
+            foreach ($ids as $index => $itemId) {
+                $position = $index + 1;
+                if ((int) $positions[$itemId] !== $position) {
+                    $cases[] = 'WHEN ? THEN ?';
+                    array_push($bindings, $itemId, $position);
+                    $changedIds[] = $itemId;
+                }
+            }
+
+            $case = implode(' ', $cases);
+            $placeholders = implode(', ', array_fill(0, count($changedIds), '?'));
             DB::update(
-                "UPDATE {$table} SET record_order_id = CASE WHEN id = ? THEN ? ELSE ? END WHERE id IN (?, ?)",
-                [$id, $neighbor->record_order_id ?? $neighbor->id, $position, $id, $neighbor->id],
+                "UPDATE {$table} SET record_order_id = CASE id {$case} END WHERE deleted_at IS NULL AND id IN ({$placeholders})",
+                [...$bindings, ...$changedIds],
             );
 
             return true;
