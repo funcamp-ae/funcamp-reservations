@@ -372,6 +372,20 @@ function pushNotification($tokens, $data, $platforms)
     return response()->json();
 }
 
+function reservationBoardWeekday(?string $date): string
+{
+    if (! $date) {
+        return '';
+    }
+
+    $day = \Carbon\Carbon::createFromFormat('Y-m-d', $date);
+    if (app()->getLocale() === 'ps') {
+        return __('reservation_board.weekdays.'.$day->format('l'));
+    }
+
+    return $day->locale(app()->getLocale())->translatedFormat('l');
+}
+
 function translateCampName(string $name, ?array $translations = null): string
 {
     $translations ??= \App\Services\ReservationNameTranslations::lookup('camps', [$name]);

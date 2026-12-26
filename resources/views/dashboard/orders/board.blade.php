@@ -76,7 +76,7 @@
                   <tr>
                     <td>{{ $index + 1 }}</td>
                     <td>{{ $order->date }}</td>
-                    <td>{{ $order->date ? \Carbon\Carbon::createFromFormat('Y-m-d', $order->date)->locale(app()->getLocale())->translatedFormat('l') : '' }}</td>
+                    <td>{{ reservationBoardWeekday($order->date) }}</td>
                     <td>{{ $serviceNames }}</td>
                     <td><a href="{{ route('orders.show', $order->id) }}">#{{ $order->id }}</a></td>
                     <td>{{ $customerTranslations[$order->customer?->name] ?? $order->customer?->name }}</td>
@@ -204,7 +204,7 @@
                   <tr>
                     <td>{{ $index + 1 }}</td>
                     <td>{{ $order->date }}</td>
-                    <td>{{ $order->date ? \Carbon\Carbon::createFromFormat('Y-m-d', $order->date)->locale(app()->getLocale())->translatedFormat('l') : '' }}</td>
+                    <td>{{ reservationBoardWeekday($order->date) }}</td>
                     <td>{{ $serviceNames }}</td>
                     <td><a href="{{ route('orders.show', $order->id) }}">#{{ $order->id }}</a></td>
                     <td>{{ $customerTranslations[$order->customer?->name] ?? $order->customer?->name }}</td>

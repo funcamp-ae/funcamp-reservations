@@ -1,6 +1,15 @@
 <?php
 
 return [
+    'weekdays' => [
+        'Saturday' => 'شنبه',
+        'Sunday' => 'یکشنبه',
+        'Monday' => 'دوشنبه',
+        'Tuesday' => 'سه‌شنبه',
+        'Wednesday' => 'چهارشنبه',
+        'Thursday' => 'پنجشنبه',
+        'Friday' => 'جمعه',
+    ],
     'camps' => [
         'Mini Camp - 2' => 'کوچنی کمپ - 2',
         'Mini Camp' => 'کوچنی کمپ',
