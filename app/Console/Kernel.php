@@ -34,7 +34,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('store:broadcast-fulfillments')->everyMinute()->withoutOverlapping(5);
         $schedule->command('store:send-customer-whatsapp')->everyMinute()->withoutOverlapping(20)->runInBackground();
         $schedule->command('store:restore-rental-stock')->everyMinute()->withoutOverlapping(20);
-        $schedule->command('reservations:translate-names')->dailyAt('18:42')
+        $schedule->command('reservations:translate-names')->dailyAt('6:00')
             ->timezone('Asia/Dubai')->withoutOverlapping();
 
 
