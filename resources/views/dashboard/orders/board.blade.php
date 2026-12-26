@@ -63,7 +63,7 @@
                 <tbody>
                   @forelse($todayOrders as $index => $order)
                   @php
-                  $serviceNames = $order->services->pluck('name')->join(', ');
+                  $serviceNames = $order->services->pluck('name')->map(fn ($name) => translateCampName($name, $campTranslations))->join(', ');
                   $timeFrom = $order->time_from ?? null;
                   $timeTo = $order->time_to ?? null;
                   $signinAt = $order->time_of_receipt ?? null;
@@ -76,10 +76,10 @@
                   <tr>
                     <td>{{ $index + 1 }}</td>
                     <td>{{ $order->date }}</td>
-                    <td>{{ $order->date ? \Carbon\Carbon::createFromFormat('Y-m-d', $order->date)->locale('ar')->translatedFormat('l') : '' }}</td>
+                    <td>{{ $order->date ? \Carbon\Carbon::createFromFormat('Y-m-d', $order->date)->locale(app()->getLocale())->translatedFormat('l') : '' }}</td>
                     <td>{{ $serviceNames }}</td>
                     <td><a href="{{ route('orders.show', $order->id) }}">#{{ $order->id }}</a></td>
-                    <td>{{ optional($order->customer)->name }}</td>
+                    <td>{{ $customerTranslations[$order->customer?->name] ?? $order->customer?->name }}</td>
                     <td>
                       @if($timeFrom || $timeTo)
                       @php
@@ -196,7 +196,7 @@
                 <tbody>
                   @forelse($upcomingOrders as $index => $order)
                   @php
-                  $serviceNames = $order->services->pluck('name')->join(', ');
+                  $serviceNames = $order->services->pluck('name')->map(fn ($name) => translateCampName($name, $campTranslations))->join(', ');
                   $verifiedPayments = $order->payments ? $order->payments->where('verified', true) : collect();
                   $paidAmount = (float) $verifiedPayments->sum(function($p){ return isset($p->amount) ? $p->amount : (isset($p->price) ? $p->price : 0); });
                   $isPaid = $order->price ? ($paidAmount >= (float)$order->price) : false;
@@ -204,10 +204,10 @@
                   <tr>
                     <td>{{ $index + 1 }}</td>
                     <td>{{ $order->date }}</td>
-                    <td>{{ $order->date ? \Carbon\Carbon::createFromFormat('Y-m-d', $order->date)->locale('ar')->translatedFormat('l') : '' }}</td>
+                    <td>{{ $order->date ? \Carbon\Carbon::createFromFormat('Y-m-d', $order->date)->locale(app()->getLocale())->translatedFormat('l') : '' }}</td>
                     <td>{{ $serviceNames }}</td>
                     <td><a href="{{ route('orders.show', $order->id) }}">#{{ $order->id }}</a></td>
-                    <td>{{ optional($order->customer)->name }}</td>
+                    <td>{{ $customerTranslations[$order->customer?->name] ?? $order->customer?->name }}</td>
                     <td>
                       @if($order->time_from || $order->time_to)
                       @php

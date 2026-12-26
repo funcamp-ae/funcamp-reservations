@@ -89,7 +89,7 @@
                                     <div class="d-flex">
                                         <div class="ms-5">
                                             <!--begin::Title-->
-                                            <a href="{{ route('services.edit', $service->id) }}" class="text-hover-primary fs-5 fw-bolder mb-1" data-kt-ecommerce-category-filter="category_name">{{$service->name}}</a>
+                                            <a href="{{ route('services.edit', $service->id) }}" class="text-hover-primary fs-5 fw-bolder mb-1" data-kt-ecommerce-category-filter="category_name">{{ translateCampName($service->name, $campTranslations) }}</a>
                                             <!--end::Title-->
                                         </div>
                                     </div>
