@@ -19,4 +19,5 @@ return [
     'token' => 'This password reset token is invalid.',
     'user' => "We can't find a user with that email address.",
 
+    'password' => 'پټنوم باید لږ تر لږه اته توري ولري او له تایید شوي پټنوم سره یو شان وي.',
 ];

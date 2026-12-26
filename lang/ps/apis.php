@@ -26,4 +26,5 @@ return [
     'send_gift'                                       => 'هدیه ولېږئ',
     'charge_wallet'                                   => 'کیف پېسې برابر کړئ',
 
+    'rejected_orders' => 'رد شوي فرمایشونه',
 ];

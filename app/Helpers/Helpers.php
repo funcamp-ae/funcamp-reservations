@@ -372,6 +372,12 @@ function pushNotification($tokens, $data, $platforms)
     return response()->json();
 }
 
+function translateCampName(string $name, ?array $translations = null): string
+{
+    $translations ??= \App\Services\ReservationNameTranslations::lookup('camps', [$name]);
+    return $translations[$name] ?? $name;
+}
+
 /**
  * Translate text to the target language
  *

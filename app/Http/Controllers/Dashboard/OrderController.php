@@ -47,6 +47,8 @@ use App\Models\OrderAsset;
 use App\Services\StockAdjustmentService;
 use App\Services\OrderAddonService;
 use App\Services\PaymentService;
+use App\Services\ReservationNameTranslations;
+use Illuminate\Support\Collection;
 //use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Endroid\QrCode\QrCode;
 use Endroid\QrCode\Writer\PngWriter;
@@ -894,6 +896,7 @@ class OrderController extends Controller
             ->get();
 
         return view('dashboard.orders.board', [
+            ...$this->boardTranslations($todayOrders),
             'activeTab' => 'today',
             'todayOrders' => $todayOrders,
             'upcomingOrders' => collect(),
@@ -923,6 +926,7 @@ class OrderController extends Controller
             ->get();
 
         return view('dashboard.orders.board', [
+            ...$this->boardTranslations($upcomingOrders),
             'activeTab' => 'upcoming',
             'todayOrders' => collect(),
             'upcomingOrders' => $upcomingOrders,
@@ -930,6 +934,14 @@ class OrderController extends Controller
             'selectedTo' => $dateTo,
             'formAction' => route('pages.reservations.board.upcoming'),
         ]);
+    }
+
+    private function boardTranslations(Collection $orders): array
+    {
+        return [
+            'customerTranslations' => ReservationNameTranslations::lookup('customers', $orders->pluck('customer.name')),
+            'campTranslations' => ReservationNameTranslations::lookup('camps', $orders->pluck('services.*.name')->flatten()),
+        ];
     }
 
     /**

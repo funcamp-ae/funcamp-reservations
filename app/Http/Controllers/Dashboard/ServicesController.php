@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Service;
 use App\Models\ServiceReport;
 use App\Models\Stock;
+use App\Services\ReservationNameTranslations;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -21,7 +22,8 @@ class ServicesController extends Controller
         }
         
         $services = Service::orderBy('created_at', 'desc')->get();
-        return view('dashboard.services.index', compact('services'));
+        $campTranslations = ReservationNameTranslations::lookup('camps', $services->pluck('name'));
+        return view('dashboard.services.index', compact('services', 'campTranslations'));
     }
 
     // Show the form for creating a new service
