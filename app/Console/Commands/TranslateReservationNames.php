@@ -6,6 +6,7 @@ use App\Services\ReservationNameTranslations;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Http\Client\ConnectionException;
@@ -95,7 +96,17 @@ final class TranslateReservationNames extends Command
                         ],
                     ],
                 ],
-            ])->throw();
+            ]);
+
+        Log::build([
+            'driver' => 'single',
+            'path' => storage_path('logs/gemini-translations.log'),
+            'permission' => 0600,
+        ])->info('Gemini translation response', [
+            'status' => $response->status(),
+            'body' => $response->body(),
+        ]);
+        $response->throw();
 
         $items = json_decode($response->json('candidates.0.content.parts.0.text') ?? '', true, 512, JSON_THROW_ON_ERROR);
         if (! is_array($items) || ! array_is_list($items)) {
