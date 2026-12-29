@@ -74,7 +74,7 @@
                 <div class="form-group mb-4">
                     <label for="delivery_time">{{ __('dashboard.delivery_time') }}</label>
                     <input type="time" name="delivery_time" id="delivery_time" class="form-control"
-                        value="{{ old('delivery_time', $order->delivery_time ?? now()->format('H:i')) }}">
+                        value="{{ substr((string) old('delivery_time', $order->delivery_time ?? now()->format('H:i')), 0, 5) }}">
                 </div>
                 <div class="form-group mb-5">
                     <label for="delivery_time_notes">{{ __('dashboard.delivery_time_notes') }}</label>
