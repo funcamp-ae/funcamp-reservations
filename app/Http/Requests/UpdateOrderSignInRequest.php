@@ -30,9 +30,9 @@ class UpdateOrderSignInRequest extends FormRequest
     public function rules()
     {
         return [
- 	'time_of_receipt' => 'nullable|date_format:H:i',
+        'time_of_receipt' => 'nullable|date_format:H:i,H:i:s',
         'time_of_receipt_notes' => 'nullable|string|max:500',
-        'delivery_time' => 'nullable|date_format:H:i',
+        'delivery_time' => 'nullable|date_format:H:i,H:i:s',
         'delivery_time_notes' => 'nullable|string|max:500',
         'order_id' => 'required|exists:orders,id',
         'notes' => 'nullable|string|max:1000',

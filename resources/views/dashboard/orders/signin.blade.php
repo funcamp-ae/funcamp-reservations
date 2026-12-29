@@ -82,8 +82,8 @@
                 </div>
                 <div class="form-group mb-4">
                     <label for="time_of_receipt">{{ __('dashboard.signin_time') }}</label>
-                    <input type="time" name="time_of_receipt" id="time_of_receipt" class="form-control"
-                        value="{{ substr((string) old('time_of_receipt', $order->time_of_receipt ?? now()->format('H:i')), 0, 5) }}">
+                    <input type="time" step="1" name="time_of_receipt" id="time_of_receipt" class="form-control"
+                        value="{{ old('time_of_receipt', $order->time_of_receipt ?? now()->format('H:i:s')) }}">
                 </div>
                 <div class="form-group mb-5">
                     <label for="time_of_receipt_notes">{{ __('dashboard.receiving_time_notes') }}</label>

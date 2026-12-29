@@ -37,7 +37,7 @@ class OrderCheckinController extends Controller
         $order = Order::findOrFail($id);
 
         $request->validate([
-            'time_of_receipt'          => 'nullable|regex:/^\d{2}:\d{2}(:\d{2})?$/',
+            'time_of_receipt'          => 'nullable|date_format:H:i,H:i:s',
             'time_of_receipt_notes'    => 'nullable|string',
 
             'image_before_receiving'   => 'nullable|array',
@@ -120,7 +120,7 @@ class OrderCheckinController extends Controller
         $order = Order::findOrFail($id);
 
         $request->validate([
-            'delivery_time'            => 'nullable|regex:/^\d{2}:\d{2}(:\d{2})?$/',
+            'delivery_time'            => 'nullable|date_format:H:i,H:i:s',
             'delivery_time_notes'      => 'nullable|string',
 
             'image_after_delivery'     => 'nullable|array',
